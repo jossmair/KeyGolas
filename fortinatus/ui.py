@@ -1,12 +1,12 @@
 from PySide6.QtCore import QSize, Qt, Signal
-from PySide6.QtWidgets import (QComboBox, QHBoxLayout, QMainWindow,
+from PySide6.QtWidgets import (QHBoxLayout, QMainWindow,
                               QPushButton, QScrollArea, QSizeGrip, QSizePolicy, QVBoxLayout, QWidget)
 from . import __version__
 from .keys import combo_name, key_name
 from .profile_actions import ProfileActions
-from .theme import BackdropDialog, Chrome, Shell, app_icon, card, label, trash_icon, utility_icon
+from .theme import GoldButton, BackdropDialog, Chrome, Shell, app_icon, card, label, trash_icon, utility_icon
 from .windows import set_startup, startup_enabled
-from .widgets import PauseButton, Switch
+from .widgets import ChoiceBox, PauseButton, Switch
 
 
 def button(text, callback, primary=False):
@@ -39,6 +39,7 @@ def action_text(mapping):
 
 class MainWindow(QMainWindow, ProfileActions):
     quit_requested = Signal()
+    keyboard_requested = Signal()
 
     def __init__(self, controller, config_dir=None):
         super().__init__()
@@ -82,9 +83,8 @@ class MainWindow(QMainWindow, ProfileActions):
         self.heading = label("Mes touches", "CardTitle")
         heading.addWidget(self.heading)
         heading.addStretch()
-        add = button("Ajouter une touche", self.edit_mapping, True)
+        add = GoldButton("Ajouter une touche", self.edit_mapping, "add")
         add.setObjectName("AddMapping")
-        add.setText("+  Ajouter une touche")
         add.setIconSize(QSize(20, 20))
         heading.addWidget(add)
         root.addLayout(heading)
@@ -105,37 +105,32 @@ class MainWindow(QMainWindow, ProfileActions):
         self.numbers.setToolTip("Sans Maj : 1234567890. Avec Maj : &é\"'(-è_çà.")
         self.numbers.toggled.connect(lambda value: self.change_option("invert_numbers", value))
         self.keyboard = Switch("Clavier virtuel")
-        self.keyboard.setToolTip("Afficher l’orbe KeyGolas pour ouvrir le clavier.")
+        self.keyboard.setToolTip("Activer le clavier virtuel KeyGolas.")
         self.keyboard.toggled.connect(self.change_keyboard)
-        for control, stretch in ((self.numbers, 3), (self.keyboard, 2)):
-            tile = card()
-            tile.setObjectName("QuickOption")
-            tile_layout = QHBoxLayout(tile)
-            tile_layout.setContentsMargins(12, 8, 12, 8)
-            tile_layout.addWidget(control)
-            common_layout.addWidget(tile, stretch)
-        root.addLayout(common_layout)
         self.scroll = Switch("Flèches de défilement")
         self.scroll.setToolTip("Rester sur la flèche du haut ou du bas pour faire défiler, sans clic.")
         self.scroll.toggled.connect(self.change_hover_scroll)
-        scroll_tile = card()
-        scroll_tile.setObjectName("QuickOption")
-        scroll_layout = QHBoxLayout(scroll_tile)
-        scroll_layout.setContentsMargins(12, 4, 12, 4)
-        scroll_layout.addWidget(self.scroll)
-        root.addWidget(scroll_tile)
+        for control, stretch in ((self.numbers, 3), (self.keyboard, 2), (self.scroll, 3)):
+            tile = card()
+            tile.setObjectName("QuickOption")
+            tile_layout = QHBoxLayout(tile)
+            tile_layout.setContentsMargins(9, 8, 9, 8)
+            tile_layout.addWidget(control)
+            common_layout.addWidget(tile, stretch)
+        root.addLayout(common_layout)
+
         footer = QHBoxLayout()
-        for caption, icon_name, callback in [("Options", "options", self.open_options),
-                                             ("Tout réinitialiser", "reset", self.reset_all)]:
-            control = button(caption, callback)
-            control.setObjectName("Footer")
-            control.setIcon(utility_icon(icon_name))
-            control.setIconSize(QSize(18, 18))
-            footer.addWidget(control, 1)
-        footer.addStretch()
-        self.pause_button = PauseButton(controller.pause_runtime)
-        footer.addWidget(self.pause_button)
-        footer.addWidget(label("v" + __version__, "Muted"))
+        options = button("Options", self.open_options)
+        options.setToolTip("Options de KeyGolas v" + __version__)
+        options.setIcon(utility_icon("options"))
+        options.setIconSize(QSize(25, 25))
+        footer.addWidget(options, 1)
+        self.open_keyboard = button("Ouvrir le clavier", self.keyboard_requested.emit)
+        self.open_keyboard.setIcon(utility_icon("keyboard"))
+        self.open_keyboard.setIconSize(QSize(28, 25))
+        footer.addWidget(self.open_keyboard, 1)
+        self.pause_button = PauseButton(lambda: controller.pause_runtime() if controller.active else controller.toggle())
+        footer.addWidget(self.pause_button, 1)
         footer.addWidget(QSizeGrip(self))
         root.addLayout(footer)
         self.setCentralWidget(shell)
@@ -179,6 +174,7 @@ class MainWindow(QMainWindow, ProfileActions):
         self.numbers.blockSignals(False)
         self.keyboard.blockSignals(True)
         self.keyboard.setChecked(self.controller.settings.virtual_keyboard)
+        self.open_keyboard.setEnabled(self.controller.settings.virtual_keyboard)
         self.keyboard.blockSignals(False)
         self.scroll.blockSignals(True)
         self.scroll.setChecked(self.controller.settings.hover_scroll)
@@ -197,13 +193,26 @@ class MainWindow(QMainWindow, ProfileActions):
             enabled.toggled.connect(lambda checked, m=mapping: self.toggle_mapping(m, checked))
             row.addWidget(enabled)
             source = label(key_name(mapping.source), "Key")
-            source.setWordWrap(False)
-            source.setMaximumWidth(140)
+            source.ensurePolished()
+            key_width = source.fontMetrics().horizontalAdvance(source.text()) + 32
+            source.setWordWrap(key_width > 190)
+            source.setAlignment(Qt.AlignCenter)
+            source.setFixedWidth(max(76, min(190, key_width)))
             row.addWidget(source)
             row.addWidget(label("→", "MappingArrow"))
-            row.addWidget(label(action_text(mapping), "ActionText"), 1)
-            edit = button("✎  Modifier", lambda checked=False, m=mapping: self.edit_mapping(mapping=m))
+            icon = "keyboard" if mapping.kind in ("key", "sequence") else "mouse"
+            icon = {"text": "edit", "disabled": "quit", "original": "reset"}.get(mapping.kind, icon)
+            glyph = label("")
+            glyph.setPixmap(utility_icon(icon).pixmap(28, 28))
+            row.addWidget(glyph)
+            action = label(action_text(mapping), "ActionText")
+            action.setWordWrap(True)
+            action.setToolTip(mapping.text if mapping.kind == "text" else action.text())
+            row.addWidget(action, 1)
+            edit = button("Modifier", lambda checked=False, m=mapping: self.edit_mapping(mapping=m))
             edit.setObjectName("Edit")
+            edit.setIcon(utility_icon("edit"))
+            edit.setIconSize(QSize(22, 22))
             row.addWidget(edit)
             delete = button("", lambda checked=False, vk=mapping.source: self.controller.delete_mapping(vk))
             delete.setObjectName("Delete")
@@ -291,12 +300,12 @@ class OptionsDialog(BackdropDialog):
         self.setMinimumWidth(600)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 5, 20, 20)
-        layout.setSpacing(9)
+        layout.setSpacing(6)
         layout.addWidget(self.header("Options"))
         aids = card()
         aids_layout = QVBoxLayout(aids)
-        aids_layout.setContentsMargins(16, 14, 16, 14)
-        aids_layout.setSpacing(10)
+        aids_layout.setContentsMargins(16, 8, 16, 8)
+        aids_layout.setSpacing(5)
         aids_layout.addWidget(label("Aides de frappe", "CardTitle"))
         self.checks = []
         for text, name, general in [("Raccourcis une touche après l’autre", "sticky_modifiers", False),
@@ -305,7 +314,20 @@ class OptionsDialog(BackdropDialog):
             checkbox.toggled.connect(lambda value, n=name, g=general: self.set_option(n, value, g))
             aids_layout.addWidget(checkbox)
             self.checks.append((checkbox, name, general))
-        self.delay, self.speed = QComboBox(), QComboBox()
+        keyboard_card = card()
+        keyboard_layout = QVBoxLayout(keyboard_card)
+        keyboard_layout.setContentsMargins(16, 6, 16, 6)
+        keyboard_layout.setSpacing(3)
+        keyboard_layout.addWidget(label("Clavier virtuel", "CardTitle"))
+        for text, name in [
+            ("Masquer l’orbe du clavier", "hide_keyboard_orb"),
+            ("Écrire directement dans le champ sélectionné", "keyboard_direct_input"),
+        ]:
+            control = Switch(text)
+            control.toggled.connect(lambda value, setting=name: self.set_option(setting, value, True))
+            self.checks.append((control, name, True))
+            keyboard_layout.addWidget(control)
+        self.delay, self.speed = ChoiceBox(), ChoiceBox()
         for text, value in [("Non", 0), ("Faible", 100), ("Moyen", 250), ("Fort", 500)]:
             self.delay.addItem(text, value)
         for text, value in [("Lente", 3), ("Normale", 8), ("Rapide", 16)]:
@@ -319,6 +341,7 @@ class OptionsDialog(BackdropDialog):
         self.delay.currentIndexChanged.connect(lambda: self.set_option("debounce_ms", self.delay.currentData()))
         self.speed.currentIndexChanged.connect(lambda: self.set_option("pointer_speed", self.speed.currentData()))
         layout.addWidget(aids)
+        layout.addWidget(keyboard_card)
         startup_card = card()
         startup_layout = QVBoxLayout(startup_card)
         startup_layout.setContentsMargins(16, 12, 16, 12)
@@ -335,11 +358,14 @@ class OptionsDialog(BackdropDialog):
         backups_layout = QVBoxLayout(backups)
         backups_layout.setContentsMargins(16, 14, 16, 16)
         backups_layout.setSpacing(12)
-        backups_layout.addWidget(label("Sauvegardes", "CardTitle"))
+        backups_layout.addWidget(label("Sauvegardes et réinitialisation", "CardTitle"))
         row = QHBoxLayout()
-        row.addWidget(button("Sauvegarder mes réglages…", self.host.export_settings), 1)
-        row.addWidget(button("Charger une sauvegarde…", self.host.import_settings), 1)
+        row.addWidget(button("Sauvegarder…", self.host.export_settings), 1)
+        row.addWidget(button("Restaurer…", self.host.import_settings), 1)
         backups_layout.addLayout(row)
+        reset = button("Tout réinitialiser…", self.host.reset_all)
+        reset.setIcon(utility_icon("reset"))
+        row.addWidget(reset)
         layout.addWidget(backups)
         row = QHBoxLayout()
         row.addWidget(button("Claviers enregistrés…", self.open_keyboards), 1)
@@ -394,7 +420,7 @@ class KeyboardsDialog(BackdropDialog):
         layout.addWidget(self.header("Claviers enregistrés"))
         layout.addWidget(label("Gardez plusieurs réglages, par exemple pour écrire ou jouer.", "Subtitle"))
         layout.addWidget(label("Clavier à utiliser", "CardTitle"))
-        self.profiles = QComboBox()
+        self.profiles = ChoiceBox()
         self.profiles.currentTextChanged.connect(host.switch_profile)
         layout.addWidget(self.profiles)
         for actions in [[("Créer un clavier vide…", host.new_profile),

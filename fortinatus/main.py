@@ -97,6 +97,8 @@ def run_application(args):
     tray.setToolTip("KeyGolas")
     menu = TrayMenu()
     menu.add_command("Ouvrir KeyGolas", "open", show_window)
+    open_keyboard = menu.add_command("Ouvrir le clavier virtuel", "keyboard", keyboard.toggle)
+    window.keyboard_requested.connect(keyboard.toggle)
     toggle = menu.add_command("Mettre en pause" if controller.active else "Activer",
                               "pause" if controller.active else "play", controller.toggle)
     menu.addSeparator()
@@ -123,8 +125,13 @@ def run_application(args):
 
     controller.state.connect(update_tray)
     window.tray_available = QSystemTrayIcon.isSystemTrayAvailable()
-    if window.tray_available:
-        tray.hide()
+    def update_keyboard_access():
+        open_keyboard.setEnabled(controller.settings.virtual_keyboard)
+        tray.setVisible(window.tray_available and not args.smoke_test
+                        and (controller.settings.hide_keyboard_orb or not controller.settings.virtual_keyboard))
+
+    controller.changed.connect(update_keyboard_access)
+    update_keyboard_access()
     if not args.smoke_test and (not (args.minimized or settings.start_minimized) or not window.tray_available):
         window.show()
     if args.smoke_test:

@@ -15,18 +15,18 @@ class DevicePicker(QWidget):
         self.setStyleSheet("""
             QWidget#Deck {background:#061f16}
             QPushButton {padding:0; min-height:0; border-radius:4px;
-                border:1px solid #40694b; background:#103c29; color:#fff9dc; font:600 13px 'Segoe UI'}
+                border:1px solid #416755; background:#12382c; color:#fff9dc; font:500 15px 'Segoe UI'}
             QPushButton:checked {color:#162e1b; background:#ffe398; border-color:#ffdb7b}
-            QPushButton:hover, QPushButton:focus {background:#357452; color:white; border-color:#ffde86}
+            QPushButton:hover:!checked, QPushButton:focus:!checked {background:#357452; color:white; border-color:#ffde86}
             QPushButton#Mouse {background:transparent; border:none}
             QPushButton#Mouse:hover, QPushButton#Mouse:focus, QPushButton#Mouse:checked {
-                background:rgba(255,215,112,85); border:2px solid #ffdc79}
+                background:rgba(255,215,112,85); border:1px solid #ffdc79;border-radius:9px}
         """)
         self.deck = QWidget(self)
         self.deck.setObjectName("Deck")
         rows = QVBoxLayout(self.deck)
         rows.setContentsMargins(2, 2, 2, 2)
-        rows.setSpacing(2)
+        rows.setSpacing(3)
         self.keys = {}
         for codes in ([27, *range(112,123), 46],
                       [*map(ord, "1234567890"),189,187,8],
@@ -35,7 +35,7 @@ class DevicePicker(QWidget):
                       [160,226,*map(ord, LETTER_ROWS[2]),188,190,191,222,161],
                       [162,91,164,32,165,163,37,38,40,39]):
             row = QHBoxLayout()
-            row.setSpacing(2)
+            row.setSpacing(3)
             rows.addLayout(row)
             for vk in codes:
                 caption = {27:"Éch",46:"Sup",8:"⌫",9:"Tab",20:"Verr",13:"↵",160:"Maj",161:"Maj",
@@ -50,7 +50,7 @@ class DevicePicker(QWidget):
                 key.setAccessibleName(KEYS[vk])
                 key.setCursor(Qt.PointingHandCursor)
                 key.clicked.connect(lambda _, code=vk: self.pick(code))
-                row.addWidget(key, 4 if vk == 32 else 1)
+                row.addWidget(key, 7 if vk == 32 else 3 if vk == 163 else 2)
                 self.keys[vk] = key
         self.mouse = {}
         for action, title in [("mouse_click:left","Clic gauche"), ("wheel","Défiler"),
@@ -66,6 +66,7 @@ class DevicePicker(QWidget):
             self.mouse[action] = button
 
     def choose_mouse(self, value):
+        self.dialog.pick_target.setChecked(True)
         self.dialog.kind.setCurrentIndex(self.dialog.kind.findData(value))
         self.sync()
 
@@ -85,13 +86,13 @@ class DevicePicker(QWidget):
         for code, button in self.keys.items():
             button.setChecked(code == selected)
         for action, button in self.mouse.items():
-            button.setChecked(action == d.kind.currentData())
+            button.setChecked(d.pick_target.isChecked() and action == d.kind.currentData())
 
     def resizeEvent(self, event):
         w, h = self.width(), self.height()
-        self.deck.setGeometry(round(.083*w),round(.167*h),round(.644*w),round(.65*h))
+        self.deck.setGeometry(round(.044*w),round(.159*h),round(.739*w),round(.683*h))
         for button, (x,y,width,height) in zip(self.mouse.values(), [
-                (.80,.15,.053,.31),(.853,.18,.024,.22),(.877,.15,.053,.31),(.803,.47,.124,.34)]):
+                (.835,.091,.054,.28),(.889,.145,.022,.17),(.911,.091,.054,.28),(.835,.38,.13,.514)]):
             button.setGeometry(round(w*x),round(h*y),round(w*width),round(h*height))
 
     def paintEvent(self, event):
@@ -100,5 +101,5 @@ class DevicePicker(QWidget):
         path = QPainterPath()
         path.addRoundedRect(QRectF(self.rect()), 14, 14)
         painter.setClipPath(path)
-        painter.drawPixmap(self.rect(), background("devices"))
+        painter.drawPixmap(self.rect(), background("devices-tree"))
 

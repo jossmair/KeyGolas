@@ -13,9 +13,9 @@ class HoverScrollArrow(QWidget):
     scroll_requested = Signal(int)
     DWELL_MS = 350
     REPEAT_MS = 240
-    WIDTH = 66
-    HEIGHT = 34
-    EXTENT = 23
+    WIDTH = 42
+    HEIGHT = 22
+    EXTENT = 15
 
     def __init__(self, direction):
         super().__init__(None, Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.WindowDoesNotAcceptFocus)

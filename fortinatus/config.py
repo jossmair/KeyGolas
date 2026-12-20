@@ -98,6 +98,8 @@ class Settings:
     start_active: bool = True
     virtual_keyboard: bool = True
     hover_scroll: bool = True
+    hide_keyboard_orb: bool = False
+    keyboard_direct_input: bool = False
 
     @property
     def profile(self):
@@ -106,7 +108,8 @@ class Settings:
     def validate(self):
         if type(self.version) is not int or self.version != 1:
             raise ValueError("Version de configuration non prise en charge.")
-        if any(type(value) is not bool for value in (self.start_minimized, self.start_active, self.virtual_keyboard, self.hover_scroll)):
+        if any(type(value) is not bool for value in (self.start_minimized, self.start_active, self.virtual_keyboard, self.hover_scroll,
+                self.hide_keyboard_orb, self.keyboard_direct_input)):
             raise ValueError("Option de démarrage invalide.")
         if not isinstance(self.profiles, list) or not 1 <= len(self.profiles) <= 30:
             raise ValueError("La configuration doit contenir entre 1 et 30 profils.")

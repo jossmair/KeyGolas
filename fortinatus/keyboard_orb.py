@@ -123,7 +123,7 @@ class KeyboardOrb(QWidget):
         self.setAttribute(Qt.WA_ShowWithoutActivating)
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setFocusPolicy(Qt.NoFocus)
-        self.setFixedSize(48, 48)
+        self.setFixedSize(36, 36)
         self.setCursor(Qt.PointingHandCursor)
         self.setContextMenuPolicy(Qt.CustomContextMenu)
         self.setAccessibleName("Ouvrir le clavier virtuel KeyGolas")
@@ -201,7 +201,7 @@ class KeyboardOrb(QWidget):
         painter.setRenderHint(QPainter.Antialiasing)
         painter.setRenderHint(QPainter.SmoothPixmapTransform)
         center = QRectF(self.rect()).center()
-        glow = QRadialGradient(center, 24)
+        glow = QRadialGradient(center, self.width()/2)
         glow.setColorAt(0, QColor(66, 238, 210, 42 if self.opened or self.underMouse() else 16))
         glow.setColorAt(1, QColor(5, 55, 62, 0))
         painter.setPen(Qt.NoPen)
@@ -260,6 +260,7 @@ class VirtualKeyboardManager:
         self.orb.activated.connect(self.toggle)
         self.panel.hidden.connect(self.panel_hidden)
         self.panel.insert_requested.connect(self.insert)
+        self.panel.type_requested.connect(self.type_text)
         self.panel.target_pick_requested.connect(self.begin_target_pick)
         self.panel.key_requested.connect(self.send_keys)
         self.panel.emergency_requested.connect(controller.pause_runtime)
@@ -291,6 +292,7 @@ class VirtualKeyboardManager:
         if self.stopped:
             return
         visible = self.allowed and self.controller.settings.virtual_keyboard
+        self.panel.set_direct_input(self.controller.settings.keyboard_direct_input)
         arrows_visible = visible and self.controller.settings.hover_scroll
         for arrow in self.arrows:
             arrow.setEnabled(self.controller.active and not self.tracking_error)
@@ -300,8 +302,11 @@ class VirtualKeyboardManager:
                 arrow.hide()
         if visible:
             self.place()
-            protect_tool_window(self.orb)
-            self.orb.show()
+            if self.controller.settings.hide_keyboard_orb:
+                self.orb.hide()
+            else:
+                protect_tool_window(self.orb)
+                self.orb.show()
             if arrows_visible:
                 for arrow in self.arrows:
                     arrow.show()
@@ -396,12 +401,13 @@ class VirtualKeyboardManager:
                 self.last_target = self.target
 
     def toggle(self):
+        if self.stopped or not self.allowed or not self.controller.settings.virtual_keyboard:
+            return
         self.cancel_target_pick()
         if self.panel.isVisible():
             self.panel.hide_keyboard()
             return
-        if self.target is None:
-            self.capture_target()
+        self.capture_target()
         self.reveal_panel()
 
     def reveal_panel(self):
@@ -424,6 +430,17 @@ class VirtualKeyboardManager:
             if self.delivery.paste(self.target, text):
                 self.panel.clear_text()
                 self.panel.clear_modifiers()
+        except Exception as exc:
+            self.panel.show_error(str(exc))
+
+    def type_text(self, text):
+        if not self.desktop:
+            self.panel.show_error("La saisie directe est indisponible dans cet aperçu.")
+            return
+        try:
+            self.track_target()
+            self.desktop.type_text(self.target, text)
+            self.panel.show_error("")
         except Exception as exc:
             self.panel.show_error(str(exc))
 
@@ -457,7 +474,7 @@ class VirtualKeyboardManager:
         companion = anchor[1] if anchor and anchor[0] == screen else None
         show_arrows = bool(arrows) and self.controller.settings.hover_scroll
         from .ergonatus_layout import managed_position
-        managed = managed_position(self.orb, "claviernator")
+        managed = None if self.controller.settings.hide_keyboard_orb else managed_position(self.orb, "claviernator")
         position = managed if managed is not None else orb_position(area, self.orb.size(), companion, show_arrows)
         if screen.name() in self.orb_heights:
             reserve = HoverScrollArrow.EXTENT if show_arrows else 0

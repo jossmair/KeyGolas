@@ -10,7 +10,7 @@ os.environ['PATH'] = os.pathsep.join([
 
 a = Analysis(['run_claviernator.py'], pathex=['.'], binaries=[],
              datas=[('assets/backgrounds/'+n+'.png','assets/backgrounds')
-                    for n in ('banner','leaf','orb','floating-orb','devices','keyboard-header')], hiddenimports=[],
+                    for n in ('sanctuary','glyphs','gold','leaf','orb','floating-orb','devices-tree','keyboard-header','vellum')], hiddenimports=[],
              excludes=['PySide6.QtWebEngineCore', 'PySide6.QtWebEngineWidgets', 'PySide6.QtTest',
                        'PySide6.QtPdf', 'PySide6.QtPdfWidgets', 'matplotlib', 'numpy', 'torch',
                        'tensorflow', 'tkinter', 'PIL', 'pytest', 'IPython', 'pyreadline3'],

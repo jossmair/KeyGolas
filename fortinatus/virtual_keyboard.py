@@ -8,7 +8,7 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QGridLayout, QHBoxLay
 
 from .desktop_target import protect_tool_window, reject_mouse_activation
 from .keyboard_layout import CHARACTERS, LETTER_ROWS, NUMBER_KEYS, SPECIAL_KEYS, erase_character, unicode_character
-from .theme import app_icon, label, paint_shell
+from .theme import background, app_icon, label, paint_shell, trash_icon, utility_icon
 
 
 class KeyboardHandle(QWidget):
@@ -127,15 +127,15 @@ class KeyCap(QPushButton):
     def __init__(self, text, callback, parent=None, secondary="", checkable=False, height=40, minimum_width=32):
         super().__init__(text, parent)
         self.setObjectName("VirtualKey")
-        self.setStyleSheet("QPushButton#VirtualKey {padding:0; border:none; background:transparent;"
+        self.setStyleSheet("QPushButton#VirtualKey {padding:0; border:none; min-height:0; background:transparent;"
                           "}")
         self.secondary = secondary
         self.setFocusPolicy(Qt.NoFocus)
         self.setCursor(Qt.PointingHandCursor)
         self.setCheckable(checkable)
         self.setMinimumWidth(minimum_width)
-        self.setFixedHeight(height)
-        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+        self.setMinimumHeight(16)
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
         self.setAccessibleName(text)
         self.clicked.connect(callback)
 
@@ -150,14 +150,12 @@ class KeyCap(QPushButton):
             rect.translate(0, 1.5)
         active = self.isChecked() or self.isDown()
         hover = self.underMouse()
-        surface = QLinearGradient(0, 0, 0, rect.height())
-        surface.setColorAt(0, QColor("#ffefa9" if active else "#387651" if hover else "#195138"))
-        surface.setColorAt(1, QColor("#deb45b" if active else "#14452b" if hover else "#062c1c"))
-        painter.setBrush(surface)
-        painter.setPen(QPen(QColor("#f2ce71" if hover or active else "#315d41"), 2 if hover else 1))
+        painter.setBrush(QColor("#ead6a1" if active else "#286049" if hover else "#11352b"))
+        painter.setPen(QPen(QColor("#c1ab72" if hover or active else "#476457"), 1))
         painter.drawRoundedRect(rect.adjusted(1,1,-1,-1), 7, 7)
         painter.setPen(QColor("#132d1b" if active else "#fffbe9"))
-        font = QFont("Segoe UI", min(13, self.height() // 3) if len(self.text()) <= 2 else min(9, self.height() // 3))
+        font = QFont("Calibri")
+        font.setPixelSize(min(27 if len(self.text()) <= 2 else 18, max(13, int(self.height()*.68))))
         font.setWeight(QFont.DemiBold)
         painter.setFont(font)
         text_rect = rect.adjusted(5, 1, -5, -4)
@@ -168,6 +166,37 @@ class KeyCap(QPushButton):
             painter.setFont(QFont("Segoe UI", 6 if self.height() < 31 else 7))
             painter.setPen(QColor("#454426" if active else "#f2db99"))
             painter.drawText(rect.adjusted(6, 2, -5, -4), Qt.AlignTop | Qt.AlignRight, self.secondary)
+
+
+class InsertButton(QPushButton):
+    def paintEvent(self, event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setRenderHint(QPainter.SmoothPixmapTransform)
+        area = QRectF(self.rect()).adjusted(1, 1, -1, -1)
+        if self.isDown():
+            area.translate(0, 1)
+        if self.isEnabled():
+            border = QPainterPath()
+            border.addRoundedRect(area, 8, 8)
+            p.setClipPath(border)
+            p.drawPixmap(area, background("gold"), QRectF(260, 168, 1652, 376))
+            ink = QColor("#143829")
+            if self.underMouse():
+                p.fillRect(area, QColor(255,255,255,50))
+        else:
+            p.setBrush(QColor("#16382e"))
+            p.setPen(QColor("#567164"))
+            p.drawRoundedRect(area, 7, 7)
+            ink = QColor("#adbfaf")
+        p.setPen(ink)
+        p.setFont(QFont("Georgia", 12, QFont.Bold))
+        p.drawText(area.adjusted(0,0,-22,0), Qt.AlignCenter, "Insérer")
+        p.translate(area.right()-20, area.center().y())
+        p.setPen(QPen(ink, 2, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        p.drawLine(-8,0,6,0)
+        p.drawLine(1,-5,6,0)
+        p.drawLine(1,5,6,0)
 
 
 def tool_button(text, callback, name="KeyboardTab"):
@@ -181,6 +210,7 @@ def tool_button(text, callback, name="KeyboardTab"):
 
 class VirtualKeyboard(QWidget):
     insert_requested = Signal(str)
+    type_requested = Signal(str)
     key_requested = Signal(list)
     hidden = Signal()
     emergency_requested = Signal()
@@ -198,6 +228,7 @@ class VirtualKeyboard(QWidget):
         self.setMinimumSize(620, 250)
         self.setMaximumSize(900, 320)
         self.text = ""
+        self.direct_input = False
         self.shift = self.caps = self.altgr = False
         self.unicode_code = "20AC"
         self.character_buttons = []
@@ -205,10 +236,21 @@ class VirtualKeyboard(QWidget):
         self.modifiers = set()
         self.setStyleSheet("""
             QPushButton {padding:3px 8px; min-height:21px}
-            QLabel#KeyboardDestination {color:white;font-size:12px}
+            QLabel#KeyboardDestination {color:white;font-size:14px}
             QLabel#KeyboardError {color:#ffda91}
-            QPushButton#KeyboardTab {padding:1px 3px;color:white;border:1px solid #a68a45;background:#124326}
-            QPushButton#KeyboardTab:checked {background:#ffe5a0;color:#153921}
+            QPushButton#KeyboardTab {padding:1px 5px;min-height:23px;color:#f5efdd;
+                font:12pt "Georgia";border:1px solid #496953;border-radius:6px;background:#102e24}
+            QPushButton#KeyboardTab:hover {color:white;background:#23543f;border-color:#debd7a}
+            QPushButton#KeyboardTab:checked {color:#143829;border-color:#f6dfa3;
+                background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #ffedba,stop:1 #dfbd78)}
+            QPushButton#KeyboardClear,QPushButton#KeyboardErase,QPushButton#KeyboardPick {
+                padding:2px 6px;background:rgba(8,36,29,220);border:1px solid #476554;color:#f3ecd9}
+            QPushButton#KeyboardClear:hover,QPushButton#KeyboardErase:hover,QPushButton#KeyboardPick:hover {
+                background:#215b44;border-color:#e4c078}
+            QPushButton#KeyboardInsert {color:#142d21;font-weight:600;background:#f4d28a;border:1px solid #ffe4a8}
+            QPushButton#KeyboardInsert:hover {background:#ffe5a7}
+            QPushButton#KeyboardInsert:disabled,QPushButton#KeyboardClear:disabled,QPushButton#KeyboardErase:disabled {
+                color:#aabbb3;background:#132d26;border:1px solid #394d44}
         """)
         root = QVBoxLayout(self)
         root.setSizeConstraint(QLayout.SetNoConstraint)
@@ -223,7 +265,7 @@ class VirtualKeyboard(QWidget):
         grip.setAttribute(Qt.WA_TransparentForMouseEvents)
         header.addWidget(grip)
         title = label("Clavier virtuel", "CardTitle")
-        title.setStyleSheet("font:600 14pt 'Segoe UI'; color:#e3fff5;")
+        title.setStyleSheet("font:bold 14pt 'Georgia'; color:#ffe6ad;")
         title.setAttribute(Qt.WA_TransparentForMouseEvents)
         header.addWidget(title)
         self.destination = label("Cliquez dans le champ où écrire.", "KeyboardDestination")
@@ -259,12 +301,13 @@ class VirtualKeyboard(QWidget):
             item = tool_button(caption, lambda checked=False, i=index: self.stack.setCurrentIndex(i))
             item.setCheckable(True)
             self.tabs.addButton(item, index)
-            item.setFixedWidth(88)
+            item.setFixedWidth(112 if index == 1 else 88)
             tabs.addWidget(item)
         self.tabs.button(0).setChecked(True)
         self.stack.currentChanged.connect(lambda index: self.tabs.button(index).setChecked(True))
         self.clear_button = tool_button("Vider", self.clear_text, "KeyboardClear")
-        self.clear_button.setFixedWidth(76)
+        self.clear_button.setIcon(trash_icon())
+        self.clear_button.setFixedWidth(84)
         self.clear_button.setToolTip("Effacer le texte préparé")
         footer.addWidget(self.clear_button)
         self.stack.addWidget(self.letters_page())
@@ -272,6 +315,7 @@ class VirtualKeyboard(QWidget):
         self.stack.addWidget(self.special_page())
         root.addWidget(self.stack, 1)
         self.erase_button = tool_button("Effacer", lambda: self.send_shortcut([0x08]), "KeyboardErase")
+        self.erase_button.setText("⌫  Effacer")
         self.erase_button.setToolTip("Effacer le caractère avant le curseur dans le champ sélectionné")
         self.erase_button.setEnabled(False)
         footer.addWidget(self.erase_button)
@@ -281,10 +325,16 @@ class VirtualKeyboard(QWidget):
         self.error.hide()
         header.insertWidget(3, self.error)
         self.pick_button = tool_button("Choisir où écrire", lambda: self.target_pick_requested.emit(), "KeyboardPick")
+        self.pick_button.setIcon(utility_icon("mouse"))
         self.pick_button.setToolTip("Masquer le clavier, cliquer dans le champ souhaité, puis retrouver le clavier et votre texte")
         self.pick_button.setAccessibleName("Choisir où écrire")
         footer.addWidget(self.pick_button)
-        self.insert_button = tool_button("Insérer  →", lambda: self.insert_requested.emit(self.text), "KeyboardInsert")
+        self.insert_button = InsertButton("Insérer")
+        self.insert_button.setObjectName("KeyboardInsert")
+        self.insert_button.setFocusPolicy(Qt.NoFocus)
+        self.insert_button.setFixedWidth(116)
+        self.insert_button.setCursor(Qt.PointingHandCursor)
+        self.insert_button.clicked.connect(lambda: self.insert_requested.emit(self.text))
         self.insert_button.setAccessibleName("Insérer dans la zone de saisie précédente")
         self.insert_button.setEnabled(False)
         self.insert_button.setFixedHeight(40)
@@ -306,14 +356,9 @@ class VirtualKeyboard(QWidget):
             corner.move(0 if corner.left else self.width() - corner.width(),
                         0 if corner.top else self.height() - corner.height())
         self.preview.setFixedHeight(36 if self.height() < 290 else 44)
-        self.insert_button.setFixedHeight(32 if self.height() < 290 else 40)
+        for control in (self.clear_button, self.erase_button, self.pick_button, self.insert_button):
+            control.setFixedHeight(32 if self.height() < 290 else 40)
         self.destination.setVisible(self.width() >= 710)
-        for key in self.findChildren(KeyCap):
-            rows = 5 if self.stack.widget(0).isAncestorOf(key) else 6
-            category_height = 0 if rows == 5 else 34
-            available = self.height() - 57 - self.preview.height() - category_height
-            key.setFixedHeight(min(40, max(19, available // rows)))
-
 
     def nativeEvent(self, event_type, message):
         handled, result = reject_mouse_activation(message)
@@ -355,7 +400,17 @@ class VirtualKeyboard(QWidget):
         self.error.setText("")
         self.error.hide()
 
+    def set_direct_input(self, enabled):
+        if enabled == self.direct_input:
+            return
+        self.direct_input = enabled
+        self.preview.setPlaceholderText("Saisie directe dans le champ sélectionné" if enabled
+                                        else "Votre texte… puis Insérer")
+
     def append_text(self, value):
+        if self.direct_input:
+            self.type_requested.emit(value)
+            return
         if len(self.text) + len(value) > 10000:
             self.show_error("Insérez ce texte avant de continuer.")
             return
@@ -367,6 +422,9 @@ class VirtualKeyboard(QWidget):
         self.refresh_text()
 
     def backspace(self):
+        if self.direct_input:
+            self.send_shortcut([0x08])
+            return
         self.text = erase_character(self.text)
         self.refresh_text()
 
@@ -374,7 +432,7 @@ class VirtualKeyboard(QWidget):
         row = QHBoxLayout()
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(2)
-        layout.addLayout(row)
+        layout.addLayout(row, 1)
         return row
 
     def add_character_key(self, row, base, shifted=None, alt="", vk=None, stretch=1):
@@ -418,7 +476,6 @@ class VirtualKeyboard(QWidget):
         row.addWidget(KeyCap("Espace", lambda: self.compose_or_send(" ", 0x20)), 4)
         row.addWidget(KeyCap("Tab", lambda: self.compose_or_send("\t", 9)), 1)
         row.addWidget(KeyCap("Entrée", lambda: self.compose_or_send("\n", 13)), 2)
-        layout.addStretch()
         return page
 
     def add_modifiers(self, row):
@@ -442,7 +499,7 @@ class VirtualKeyboard(QWidget):
             categories.addWidget(item)
         group.button(0).setChecked(True)
         self.characters_stack.currentChanged.connect(lambda index: group.button(index).setChecked(True))
-        categories.addStretch()
+        categories.setSpacing(6)
         layout.addLayout(categories)
         for values in CHARACTERS.values():
             grid_page = QWidget()
@@ -455,7 +512,8 @@ class VirtualKeyboard(QWidget):
                 grid.addWidget(item, index // 12, index % 12)
             for col in range(12):
                 grid.setColumnStretch(col, 1)
-            grid.setRowStretch(5, 1)
+            for row in range(grid.rowCount()):
+                grid.setRowStretch(row, 1)
             self.characters_stack.addWidget(grid_page)
         self.characters_stack.addWidget(self.unicode_page())
         layout.addWidget(self.characters_stack, 1)
@@ -471,19 +529,22 @@ class VirtualKeyboard(QWidget):
             grid.addWidget(KeyCap(value, lambda checked=False, char=value: self.enter_hex(char)), index // 4, index % 4)
         layout.addLayout(grid, 1)
         details = QVBoxLayout()
-        details.setContentsMargins(18, 4, 4, 4)
+        details.setContentsMargins(12, 0, 0, 0)
+        details.setSpacing(2)
         details.addWidget(label("Tous les caractères Unicode", "CardTitle"))
         self.code_label = label("U+20AC", "Subtitle")
-        details.addWidget(self.code_label)
+        result = QHBoxLayout()
+        result.addWidget(self.code_label)
         self.code_preview = label("€")
-        self.code_preview.setStyleSheet("font:19pt 'Segoe UI'; color:#164321;")
-        details.addWidget(self.code_preview, 1)
+        self.code_preview.setStyleSheet("font:19pt 'Segoe UI'; color:#f2dfae;")
+        result.addWidget(self.code_preview, 1)
+        details.addLayout(result, 1)
         controls = QHBoxLayout()
         controls.addWidget(tool_button("Effacer le code", self.clear_hex))
         controls.addWidget(tool_button("⌫", self.erase_hex))
-        details.addLayout(controls)
         self.add_unicode = tool_button("Ajouter ce caractère", self.commit_unicode)
-        details.addWidget(self.add_unicode)
+        controls.addWidget(self.add_unicode)
+        details.addLayout(controls)
         layout.addLayout(details, 2)
         return page
 
@@ -551,12 +612,11 @@ class VirtualKeyboard(QWidget):
                     if key == 0x7B:
                         item.setToolTip("F12 met les adaptations en pause.")
                     row.addWidget(item, 1)
-            section_layout.addStretch()
             pages.addWidget(section)
         categories.button(0).setChecked(True)
         pages.currentChanged.connect(lambda index: categories.button(index).setChecked(True))
         layout.addLayout(category_row)
-        layout.addWidget(pages, 1)
+        layout.addWidget(pages, 4)
         row = self.new_row(layout)
         self.add_modifiers(row)
         row.addWidget(KeyCap("Copier", lambda: self.send_shortcut([0xA2, 67])), 2)
@@ -619,7 +679,7 @@ class VirtualKeyboard(QWidget):
             self.consume_shift()
 
     def compose_or_send(self, text, key):
-        if self.modifiers:
+        if self.modifiers or (self.direct_input and key in (9, 13)):
             self.send_shortcut([*sorted(self.modifiers), *([0xA0] if self.shift else []), key])
         else:
             self.append_text(text)

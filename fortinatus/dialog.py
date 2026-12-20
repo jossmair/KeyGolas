@@ -1,11 +1,11 @@
 from copy import deepcopy
-from PySide6.QtCore import QEvent, Qt
-from PySide6.QtWidgets import QComboBox, QHBoxLayout, QPlainTextEdit, QPushButton, QStackedWidget, QVBoxLayout, QWidget
+from PySide6.QtCore import QEvent, Qt, QSize
+from PySide6.QtWidgets import QHBoxLayout, QPlainTextEdit, QPushButton, QStackedWidget, QVBoxLayout, QWidget
 
 from .config import Mapping
 from .keys import EMERGENCY, KEYS, MODIFIERS, combo_name, normalize_key
-from .theme import BackdropDialog, label
-from .widgets import Switch
+from .theme import GoldButton, BackdropDialog, label, utility_icon
+from .widgets import ChoiceBox, Switch
 from .device_picker import DevicePicker
 from .sequence_editor import SequenceEditor
 
@@ -22,7 +22,7 @@ ACTION_CHOICES = [
 
 
 def key_combo(exclude_emergency=True):
-    combo = QComboBox()
+    combo = ChoiceBox()
     combo.setMaxVisibleItems(15)
     for vk, name in sorted(KEYS.items(), key=lambda item: item[1].casefold()):
         if not exclude_emergency or vk != EMERGENCY:
@@ -76,18 +76,18 @@ class CaptureButton(QPushButton):
 class MappingDialog(BackdropDialog):
     def __init__(self, parent, mapping=None, source=None, kind=None):
         super().__init__(parent)
-        self.setWindowTitle("Modifier une touche")
+        title = "Modifier une touche" if mapping else "Ajouter une touche"
         self.reset_requested = False
         self.setMinimumWidth(700)
-        self.resize(790, 618)
+        self.resize(790, 515)
         self.mapping = deepcopy(mapping) if mapping else Mapping(source or 0x70, kind or "key", keys=[0x41])
         outer = QVBoxLayout(self)
         outer.setContentsMargins(20, 6, 20, 20)
-        outer.setSpacing(6)
-        outer.addWidget(self.header("Modifier une touche"))
+        outer.setSpacing(8)
+        outer.addWidget(self.header(title))
         modes = QHBoxLayout()
-        self.pick_source = QPushButton("Touche de départ")
-        self.pick_target = QPushButton("Touche à obtenir")
+        self.pick_source = QPushButton("1   Choisir la touche")
+        self.pick_target = QPushButton("2   Choisir l’action")
         from PySide6.QtWidgets import QButtonGroup
         self.mode = QButtonGroup(self)
         for button in (self.pick_source, self.pick_target):
@@ -96,32 +96,49 @@ class MappingDialog(BackdropDialog):
             self.mode.addButton(button)
             modes.addWidget(button)
         self.pick_source.setChecked(True)
-        modes.addWidget(label("Cliquez sur le clavier ou la souris."))
+        self.pick_source.setIcon(utility_icon("keyboard"))
+        self.pick_target.setIcon(utility_icon("mouse"))
+        for step in (self.pick_source, self.pick_target):
+            step.setIconSize(QSize(24, 24))
         outer.addLayout(modes)
         self.devices = DevicePicker(self)
+        self.hint = label("", "Muted")
+        outer.addWidget(self.hint)
         outer.addWidget(self.devices)
-        row = QHBoxLayout()
+        self.source_panel = QWidget()
+        outer.addWidget(self.source_panel)
+        row = QHBoxLayout(self.source_panel)
+        row.setContentsMargins(0,0,0,0)
         self.source = key_combo()
         self.source.setCurrentIndex(self.source.findData(self.mapping.source))
-        row.addWidget(label("Départ"))
+        row.addWidget(label("Touche sélectionnée"))
         row.addWidget(self.source, 1)
         row.addWidget(CaptureButton(lambda keys: self.source.setCurrentIndex(self.source.findData(keys[0])), True))
+        self.action_panel = QWidget()
+        outer.addWidget(self.action_panel)
+        row = QHBoxLayout(self.action_panel)
+        row.setContentsMargins(0,0,0,0)
         row.addWidget(label("Action"))
-        self.kind = QComboBox()
-        self.kind.setMaxVisibleItems(14)
+        self.kind = ChoiceBox()
+        self.kind.setObjectName("ActionChoice")
+        self.kind.setIconSize(QSize(24,24))
+        self.kind.setMaxVisibleItems(9)
         for value, title in ACTION_CHOICES:
-            self.kind.addItem(title, value)
+            icon = "keyboard" if value in ("key", "sequence") else "edit" if value == "text" else "mouse"
+            if value in ("original", "disabled"):
+                icon = "reset" if value == "original" else "quit"
+            self.kind.addItem(utility_icon(icon), title, value)
         row.addWidget(self.kind, 2)
-        outer.addLayout(row)
         self.stack = QStackedWidget()
-        self.stack.setMinimumHeight(210)
         self.pages = {}
-        outer.addWidget(self.stack, 1)
+        outer.addWidget(self.stack)
 
         key_page = QWidget()
         key_layout = QVBoxLayout(key_page)
         key_layout.setContentsMargins(0, 0, 0, 0)
-        key_layout.addWidget(label("Touche à obtenir", "Muted"))
+        summary = QHBoxLayout()
+        summary.addWidget(label("Touche à obtenir", "Muted"))
+        key_layout.addLayout(summary)
         self.modifier_checks = []
         modifiers = QHBoxLayout()
         for name, vk, group in [("Ctrl", 0xA2, {0xA2, 0xA3}), ("Alt", 0xA4, {0xA4, 0xA5}),
@@ -131,15 +148,24 @@ class MappingDialog(BackdropDialog):
             self.modifier_checks.append((check, vk))
             check.toggled.connect(self.manual_keys)
             modifiers.addWidget(check)
-        key_layout.addLayout(modifiers)
+        self.advanced = QPushButton("Raccourcis et combinaisons")
+        self.advanced.setObjectName("Advanced")
+        self.advanced.setIcon(utility_icon("keyboard"))
+        self.advanced.setIconSize(QSize(22,22))
+        self.advanced.setCheckable(True)
+        self.advanced.setChecked(len(self.mapping.keys) > 1)
+        self.details = QWidget()
+        details = QVBoxLayout(self.details)
+        details.setContentsMargins(0,0,0,0)
+        details.addLayout(modifiers)
         self.target = key_combo()
         self.target.setCurrentIndex(self.target.findData(self.mapping.keys[-1] if self.mapping.keys else 0x41))
         self.target.currentIndexChanged.connect(self.manual_keys)
         targets = QHBoxLayout()
         targets.addWidget(self.target, 1)
         targets.addWidget(CaptureButton(self.set_keys))
-        key_layout.addLayout(targets)
-        self.presets = QComboBox()
+        details.addLayout(targets)
+        self.presets = ChoiceBox()
         self.presets.addItem("Raccourcis courants…", None)
         for title, keys in [("Copier · Ctrl + C", [0xA2, 67]), ("Coller · Ctrl + V", [0xA2, 86]),
                             ("Couper · Ctrl + X", [0xA2, 88]), ("Annuler · Ctrl + Z", [0xA2, 90]),
@@ -152,8 +178,13 @@ class MappingDialog(BackdropDialog):
         targets.addWidget(self.presets, 2)
         self.target_keys = self.mapping.keys[:] or [0x41]
         self.key_summary = label(combo_name(self.target_keys), "Key")
-        key_layout.addWidget(self.key_summary)
-        key_layout.addStretch()
+        summary.addWidget(self.key_summary, 1)
+        summary.addWidget(self.advanced)
+        key_layout.addWidget(self.details)
+        self.details.setVisible(self.advanced.isChecked())
+        self.advanced.toggled.connect(self.details.setVisible)
+        self.advanced.toggled.connect(self.show_action)
+        key_layout.setSpacing(5)
         self.add_page("key", key_page)
         self.sequence_editor = SequenceEditor(self.mapping, key_combo)
         self.add_page("sequence", self.sequence_editor)
@@ -172,7 +203,7 @@ class MappingDialog(BackdropDialog):
         toggle_layout = QVBoxLayout(toggle_page)
         toggle_layout.setContentsMargins(0, 0, 0, 0)
         toggle_layout.addWidget(label("Un appui maintient le clic, un autre le relâche.", "Subtitle"))
-        self.mouse_button = QComboBox()
+        self.mouse_button = ChoiceBox()
         for name, value in [("Bouton gauche", "left"), ("Bouton droit", "right"), ("Bouton du milieu", "middle")]:
             self.mouse_button.addItem(name, value)
         self.mouse_button.setCurrentIndex(self.mouse_button.findData(self.mapping.button))
@@ -180,12 +211,12 @@ class MappingDialog(BackdropDialog):
         toggle_layout.addStretch()
         self.add_page("mouse_toggle", toggle_page)
         self.add_page("double_click", label("Un appui = double-clic gauche.", "Subtitle"))
-        self.wheel = QComboBox()
+        self.wheel = ChoiceBox()
         for amount in (120, 240, 360, -120, -240, -360):
             self.wheel.addItem(f"{'Vers le haut' if amount > 0 else 'Vers le bas'} · {abs(amount) // 120} cran(s)", amount)
         self.wheel.setCurrentIndex(self.wheel.findData(self.mapping.amount))
         self.add_page("wheel", self.wheel)
-        self.direction = QComboBox()
+        self.direction = ChoiceBox()
         for title, value in [("Vers la gauche", "left"), ("Vers la droite", "right"), ("Vers le haut", "up"), ("Vers le bas", "down")]:
             self.direction.addItem(title, value)
         self.direction.setCurrentIndex(self.direction.findData(self.mapping.direction))
@@ -204,16 +235,25 @@ class MappingDialog(BackdropDialog):
         buttons = QHBoxLayout()
         cancel = QPushButton("Annuler")
         cancel.clicked.connect(self.reject)
-        save = QPushButton("Enregistrer")
-        save.setObjectName("Primary")
-        save.clicked.connect(self.save)
+        cancel.setObjectName("CancelMapping")
+        buttons.addStretch()
         buttons.addWidget(cancel)
+        self.next_step = GoldButton("Continuer   →", self.pick_target.click)
+        save = GoldButton("✓   Enregistrer", self.save)
+        self.confirm = save
+        buttons.addWidget(self.next_step)
         buttons.addWidget(save)
         outer.addLayout(buttons)
         for combo in (self.target, self.source, self.kind):
             combo.currentIndexChanged.connect(self.devices.sync)
         self.pick_target.toggled.connect(self.devices.sync)
+        self.pick_target.toggled.connect(self.show_action)
+        self.source.currentIndexChanged.connect(self.show_action)
+        for control in self.findChildren(QPushButton):
+            control.setAutoDefault(False)
+        self.show_action()
         self.devices.sync()
+        self.resize(self.width(), self.layout().sizeHint().height())
 
     def add_page(self, kind, widget):
         self.pages[kind] = widget
@@ -221,12 +261,29 @@ class MappingDialog(BackdropDialog):
 
     def show_action(self, *_):
         kind = self.kind.currentData().partition(":")[0]
+        target = self.pick_target.isChecked()
+        self.source_panel.setVisible(not target)
+        self.action_panel.setVisible(target)
+        self.stack.setVisible(target)
+        self.devices.setVisible(not target or kind in ("key", "mouse_click", "wheel", "move"))
+        self.hint.setText(f"Quand j’appuie sur {self.source.currentText()}, je veux…" if target
+                          else "Cliquez sur une touche du clavier ci-dessous ou utilisez votre clavier physique.")
+        if hasattr(self, "confirm"):
+            self.next_step.setVisible(not target)
+            self.confirm.setVisible(target)
+            self.error.hide()
         from PySide6.QtWidgets import QSizePolicy
         for name, page in self.pages.items():
             policy = QSizePolicy.Preferred if name == kind else QSizePolicy.Ignored
             page.setSizePolicy(QSizePolicy.Preferred, policy)
         self.stack.setCurrentWidget(self.pages[kind])
-        self.stack.setMinimumHeight(max(210, self.pages[kind].minimumSizeHint().height()))
+        page = self.pages[kind]
+        if page.layout():
+            page.layout().activate()
+        self.stack.setFixedHeight(max(42, page.minimumSizeHint().height()))
+        if self.isVisible():
+            self.layout().activate()
+            self.resize(self.width(), self.layout().sizeHint().height())
         self.stack.updateGeometry()
 
     def set_keys(self, keys):

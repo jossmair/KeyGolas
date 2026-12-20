@@ -155,6 +155,10 @@ class DesktopTarget:
         if self.user.GetForegroundWindow() != target.window or self.focused(target.window) != target.focus:
             raise TargetError("La zone de saisie a changé. Sélectionnez votre champ, puis réessayez.")
 
+    def type_text(self, target, text):
+        self.prepare(target)
+        self.adapter.emit(("text", text))
+
     def send_keys(self, target, keys):
         self.prepare(target)
         try:

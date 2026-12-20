@@ -1,38 +1,8 @@
-"""Rounded native tray menu with the same turquoise palette as the window."""
+"""KeyGolas tray commands."""
 from PySide6.QtCore import QRectF, Qt
-from PySide6.QtGui import QColor, QIcon, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap
+from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QMenu
-
-
-def tray_icon(name):
-    icon = QIcon()
-    for mode, color in ((QIcon.Normal, "#ffe074"), (QIcon.Disabled, "#607e78")):
-        image = QPixmap(40, 40)
-        image.setDevicePixelRatio(2)
-        image.fill(Qt.transparent)
-        painter = QPainter(image)
-        painter.setRenderHint(QPainter.Antialiasing)
-        painter.setPen(QPen(QColor(color), 1.5, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
-        if name == "open":
-            painter.drawRoundedRect(QRectF(2.5, 3.5, 15, 13), 2, 2)
-            painter.drawLine(3, 7, 17, 7)
-            painter.drawPoint(5, 5)
-        elif name == "pause":
-            painter.drawLine(6, 4, 6, 16)
-            painter.drawLine(14, 4, 14, 16)
-        elif name == "play":
-            path = QPainterPath()
-            path.moveTo(6, 3)
-            path.lineTo(16, 10)
-            path.lineTo(6, 17)
-            path.closeSubpath()
-            painter.drawPath(path)
-        elif name == "quit":
-            painter.drawArc(QRectF(3, 3, 14, 14), 135 * 16, 270 * 16)
-            painter.drawLine(10, 1, 10, 9)
-        painter.end()
-        icon.addPixmap(image, mode)
-    return icon
+from .theme import background, utility_icon as tray_icon
 
 
 class TrayMenu(QMenu):
@@ -52,7 +22,7 @@ class TrayMenu(QMenu):
                 border: none; border-radius: 7px;
                 background: transparent; color: #e7f5f1;
             }
-            QMenu#TrayMenu::item:selected { background: #2c6431; color: #d8fff1; }
+            QMenu#TrayMenu::item:selected { background: rgba(23,99,73,225); color: #d8fff1; }
             QMenu#TrayMenu::item:disabled { color: #78918b; }
             QMenu#TrayMenu::separator {
                 height: 1px; background: #2d4845; margin: 6px 12px;
@@ -69,11 +39,19 @@ class TrayMenu(QMenu):
     def paintEvent(self, event):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
-        background = QLinearGradient(0, 0, 0, self.height())
-        background.setColorAt(0, QColor("#134625"))
-        background.setColorAt(1, QColor("#042411"))
-        painter.setBrush(background)
-        painter.setPen(QPen(QColor("#eabd53"), 1))
-        painter.drawRoundedRect(QRectF(self.rect()).adjusted(.5, .5, -.5, -.5), 12, 12)
+        painter.setRenderHint(QPainter.SmoothPixmapTransform)
+        path = QPainterPath()
+        path.addRoundedRect(QRectF(self.rect()).adjusted(.5, .5, -.5, -.5), 12, 12)
+        painter.setClipPath(path)
+        art = background("sanctuary").scaled(self.size(), Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation)
+        painter.drawPixmap(self.width()-art.width(), 0, art)
+        veil = QLinearGradient(0, 0, self.width(), 0)
+        veil.setColorAt(0, QColor(3, 24, 19, 242))
+        veil.setColorAt(.74, QColor(3, 24, 19, 205))
+        veil.setColorAt(1, QColor(3, 24, 19, 83))
+        painter.fillPath(path, veil)
+        painter.setClipping(False)
+        painter.setPen(QPen(QColor("#ad925e"), 1))
+        painter.drawPath(path)
         painter.end()
         super().paintEvent(event)
