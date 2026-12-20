@@ -1,10 +1,50 @@
-# Claviernator 1.3.10
+# KeyGolas
 
-Claviernator est le nouveau nom de Fortinatus. Les réglages et les anciens lanceurs restent compatibles. Le dossier historique de réglages et le verrou d’instance unique sont conservés pour éviter toute perte ou double lancement.
+Adaptez votre clavier et votre souris sous Windows : remappez des touches, utilisez un clavier virtuel AZERTY et faites défiler sans molette.
 
-Adapter le clavier et la souris sous Windows, depuis une seule fenêtre.
+[Télécharger KeyGolas 1.3.11 : installateur et version portable](https://github.com/jossmair/KeyGolas/releases/tag/v1.3.11) · [Voir La Salle des Boss](https://jossmair.github.io/salle-des-boss/logiciels/keygolas/)
 
-Ouvrir **Claviernator.exe**, en conservant son dossier `_internal` à côté. Un deuxième lancement ramène la fenêtre déjà ouverte.
+## KeyGolas en images
+
+Captures réelles de la version 1.3.11 avec des réglages de démonstration. Sélectionnez une image pour l’ouvrir en grand.
+
+### Un clavier adapté à votre usage
+
+Retrouvez vos raccourcis et les commandes de souris dans un même profil.
+
+[![Un clavier adapté à votre usage](docs/captures/keygolas-1.3.11-profil-bureautique.webp)](docs/captures/keygolas-1.3.11-profil-bureautique.webp)
+
+### Écrire avec le clavier à l’écran
+
+Saisissez des accents et des symboles avant d’insérer le texte dans votre document.
+
+[![Écrire avec le clavier à l’écran](docs/captures/keygolas-1.3.11-accents-et-symboles.webp)](docs/captures/keygolas-1.3.11-accents-et-symboles.webp)
+
+### Faire défiler sans molette
+
+Dans cet exemple, F10 fait défiler la page vers le bas d’un cran.
+
+[![Faire défiler sans molette](docs/captures/keygolas-1.3.11-defiler-sans-molette.webp)](docs/captures/keygolas-1.3.11-defiler-sans-molette.webp)
+
+### Glisser-déposer avec une touche
+
+Gardez F8 enfoncée pour maintenir le clic gauche, puis relâchez pour déposer.
+
+[![Glisser-déposer avec une touche](docs/captures/keygolas-1.3.11-maintenir-un-clic.webp)](docs/captures/keygolas-1.3.11-maintenir-un-clic.webp)
+
+### Enchaîner des raccourcis
+
+Un seul appui sur F9 lance plusieurs actions dans l’ordre choisi.
+
+[![Enchaîner des raccourcis](docs/captures/keygolas-1.3.11-enchainement.webp)](docs/captures/keygolas-1.3.11-enchainement.webp)
+
+### Changer de profil selon l’activité
+
+Conservez des réglages différents pour écrire, lire ou présenter.
+
+[![Changer de profil selon l’activité](docs/captures/keygolas-1.3.11-claviers-enregistres.webp)](docs/captures/keygolas-1.3.11-claviers-enregistres.webp)
+
+## Guide d’utilisation
 
 Les adaptations sont actives à chaque lancement. Les touches, actions et options enregistrées sont conservées. L’interrupteur **Actif**, en haut, permet de mettre les adaptations en pause sans les effacer.
 
@@ -18,7 +58,7 @@ Les adaptations sont actives à chaque lancement. Les touches, actions et option
 - **Inverser chiffres et caractères** : taper directement les chiffres de la rangée supérieure. Utiliser Maj pour les symboles AZERTY.
 - **Flèches de défilement** : cliquer dans la zone à faire défiler, puis rester sur l’une des flèches en croissant autour de l’orbe. Leur zone de survol mesure 54 × 28 pixels logiques pour faciliter le maintien du pointeur. Le défilement suit la dernière zone cliquée ; survoler une autre zone ne change pas la cible. Quitter la flèche arrête le défilement. Décocher l’option sur l’accueil pour masquer les flèches ; ce choix est mémorisé. La pause arrête aussi le défilement.
 - **Clavier virtuel** : afficher ou masquer l’orbe turquoise, au-dessus de celle de Transcrinator.
-- **Options → Au démarrage → Démarrer avec Windows** : lancer Claviernator à l’ouverture de la session.
+- **Options → Au démarrage → Démarrer avec Windows** : lancer KeyGolas à l’ouverture de la session.
 - **Actif / En pause** : désactiver l’interrupteur pour retrouver le clavier d’origine ; le réactiver pour reprendre les adaptations.
 - **Tout réinitialiser** : retrouver tous les réglages d’origine, après confirmation.
 
@@ -32,7 +72,7 @@ La fenêtre principale mesure **680 × 550 pixels**, comme Transcrinator, et peu
 
 ## Clavier virtuel
 
-**Clic droit sur l’orbe** : retrouver le même menu que près de l’horloge, avec Ouvrir Claviernator, Mettre en pause / Activer et Quitter Claviernator.
+**Clic droit sur l’orbe** : retrouver le même menu que près de l’horloge, avec Ouvrir KeyGolas, Mettre en pause / Activer et Quitter KeyGolas.
 
 **Effacer**, en bas du clavier, supprime le caractère avant le curseur dans le champ choisi. Le bouton reste disponible sur toutes les pages et fonctionne même sans texte préparé. Il conserve le texte préparé dans le clavier. **Vider**, en haut, efface ce texte préparé.
 
@@ -55,7 +95,7 @@ Faites glisser la barre **⠿ Clavier** pour déplacer le clavier, y compris sur
 
 Le bouton × masque le clavier en conservant le texte préparé. L’option **Clavier virtuel** est mémorisée. L’orbe mesure **36 × 36 pixels**, comme celle de Transcrinator, et suit le pointeur d’un écran à l’autre, y compris lorsque les écrans ont des échelles différentes. Son cœur s’anime en turquoise, sans anneaux autour. Elle se place au-dessus de l’orbe de Transcrinator lorsqu’elle est détectée sur cet écran. Le démarrage Windows est réglé séparément dans **Options → Au démarrage**.
 
-La croix masque la fenêtre près de l’horloge. Le menu de l’icône permet de la rouvrir ou de quitter Claviernator.
+La croix masque la fenêtre près de l’horloge. Le menu de l’icône permet de la rouvrir ou de quitter KeyGolas.
 
 Le logo clavier, l’icône d’ajout, les images d’animation de l’orbe et les fonds turquoise sont inclus dans l’application. Les touches sont dessinées d’un seul tenant pour éviter les traits de raccord. Les images et leurs prompts sont documentés dans `assets/ICONES.md`, `assets/keyboard/README.md` et `assets/backgrounds/README.md`.
 
@@ -73,12 +113,12 @@ python scripts/ui_snapshot.py
 python scripts/keyboard_snapshot.py
 python scripts/virtual_keyboard_regression.py --hooks
 python scripts/windows_integration.py
-python -m PyInstaller --noconfirm Claviernator.spec
+python -m PyInstaller --noconfirm KeyGolas.spec
 python scripts/frozen_keyboard_regression.py
 python scripts/hover_scroll_regression.py
 python scripts/ui_release_regression.py
-python scripts/click_regression.py --frozen dist/Claviernator-1.3.10/Claviernator.exe
-python scripts/single_instance_regression.py --frozen dist/Claviernator-1.3.10/Claviernator.exe
+python scripts/click_regression.py --frozen dist/KeyGolas-1.3.10/KeyGolas.exe
+python scripts/single_instance_regression.py --frozen dist/KeyGolas-1.3.10/KeyGolas.exe
 python scripts/package_release.py
 ```
 
