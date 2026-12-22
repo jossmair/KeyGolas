@@ -1,4 +1,9 @@
-# Icônes de Fortinatus
+# Icônes de KeyGolas
+
+Depuis la version 1.3.12, `backgrounds/orb.png` et les deux fichiers `KeyGolas.ico` reprennent exactement le pictogramme vert de La Salle des Boss : le WebP d’origine et la teinte SVG `#keygolas` du site, avec transparence préservée. `floating-orb.png` et les éléments du clavier virtuel restent inchangés.
+
+## Historique : Fortinatus
+
 
 Créées le 16 octobre 2026 avec l’outil imagegen intégré, fond transparent.
 

@@ -18,6 +18,6 @@ a = Analysis(['run_claviernator.py'], pathex=['.'], binaries=[],
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name='KeyGolas', debug=False,
           bootloader_ignore_signals=False, strip=False, upx=False, console=False,
-          icon='assets/backgrounds/orb.png', version='assets/version_info.txt')
+          icon='assets/backgrounds/KeyGolas.ico', version='assets/version_info.txt')
 coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name=f'KeyGolas-{__version__}')
 
