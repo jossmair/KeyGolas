@@ -43,7 +43,9 @@ class Engine:
         self.modifier_used = set()
         self.rules = {}
         self.sequences = deque()
-        self.paste_controls = set()
+        self.shortcut_controls = set()
+        self.shortcut_keys = set()
+        self.pending_ctrl = {}  # Ctrl mouse actions wait to distinguish taps from shortcuts.
 
     def configure(self, profile, enabled=True):
         profile.validate()
@@ -80,7 +82,9 @@ class Engine:
         self.rejected.clear()
         self.latched.clear()
         self.modifier_used.clear()
-        self.paste_controls.clear()
+        self.shortcut_controls.clear()
+        self.shortcut_keys.clear()
+        self.pending_ctrl.clear()
         errors = []
         for output in reversed(outputs):
             try:
@@ -126,7 +130,11 @@ class Engine:
             return True
         if not down:
             self.last_release[vk] = now
-            self.paste_controls.discard(vk)
+            self.shortcut_controls.discard(vk)
+            self.shortcut_keys.discard(vk)
+            pending = self.pending_ctrl.pop(vk, None)
+            if pending is not None and vk in self.active:
+                self.finish_ctrl_tap(self.active[vk])
             if vk in self.rejected:
                 self.rejected.remove(vk)
                 return True
@@ -136,8 +144,22 @@ class Engine:
                 return True
         if not self.enabled:
             return False
-        if (down and not repeated and vk == 0x56 and not self.physical & (ALT | WIN)
-                and self.start_paste()):
+        # A Ctrl used as a mouse button must still act as an ordinary
+        # modifier when another key is pressed. Queue both events in FIFO
+        # order so the native key cannot overtake the synthesized Ctrl.
+        if down and vk in self.shortcut_keys:
+            self.emit(("key", vk, True))
+            return True
+        if down and not repeated and (vk not in CTRL or vk not in self.rules or self.rules[vk].kind == "original") and self.promote_ctrl(vk):
+            press = Press(Mapping(vk, keys=[vk]))
+            self.active[vk] = press
+            self.shortcut_keys.add(vk)
+            if vk not in MODIFIERS:
+                for modifier in sorted(self.latched):
+                    if modifier not in self.shortcut_controls:
+                        self.acquire(("key", modifier), press)
+                self.latched.clear()
+            self.acquire(("key", vk), press)
             return True
         mapping = self.rules.get(vk)
         if mapping is not None and mapping.kind == "original":
@@ -176,6 +198,16 @@ class Engine:
             return True
         if not down:
             return False
+        if mapping is not None and vk in CTRL and mapping.kind in (
+                "mouse_click", "mouse_hold", "mouse_toggle", "double_click"):
+            self.active[vk] = Press(mapping)
+            self.pending_ctrl[vk] = now
+            # A modifier already held (e.g. Shift+Ctrl) is a chord,
+            # never a mouse click.
+            if (self.physical & (SHIFT | ALT | WIN) or self.shortcut_controls
+                    or self.forwarded & CTRL):
+                self.promote_ctrl()
+            return True
         owned_modifiers = {output[1] for output in self.owners if output[0] == "key" and output[1] in MODIFIERS}
         modifiers = (((self.physical & MODIFIERS) - self.rules.keys())
                      | (self.forwarded & MODIFIERS) | self.latched | owned_modifiers)
@@ -232,38 +264,49 @@ class Engine:
             self.move(mapping.direction)
         return True
 
-    def start_paste(self):
-        """A mouse-mapped Ctrl becomes a real Ctrl until its physical release.
+    def finish_ctrl_tap(self, press):
+        mapping = press.mapping
+        if mapping.kind in ("mouse_click", "mouse_hold"):
+            self.acquire(("mouse", mapping.button), press)
+        elif mapping.kind == "mouse_toggle":
+            output = ("mouse", mapping.button)
+            if output in self.toggled:
+                self.toggled.remove(output)
+                self.release(Press(mapping, [output]))
+                self.notify("Clic relâché.")
+            else:
+                self.toggled.add(output)
+                self.acquire(output, Press(mapping))
+                self.notify("Clic verrouillé – même touche pour relâcher, F12 pour mettre en pause.")
+        elif mapping.kind == "double_click" and not self.owners[("mouse", "left")]:
+            self.emit(("double_click",))
 
-        Consume V too: queuing Ctrl and letting native V pass through would
-        race the action worker. All shortcut events instead use its FIFO.
-        """
-        controls = sorted(vk for vk in self.physical & CTRL if vk in self.rules
-                          and self.rules[vk].kind in ("mouse_click", "mouse_hold", "mouse_toggle", "double_click"))
+    def promote_ctrl(self, incoming=None):
+        """Activate real Ctrl for the entire physical chord, without a tap."""
+        controls = sorted(vk for vk in self.physical & CTRL if vk in self.active
+                          and (vk in self.shortcut_controls or self.active[vk].mapping.kind in
+                               ("mouse_click", "mouse_hold", "mouse_toggle", "double_click")))
         if not controls:
             return False
         for vk in controls:
-            mapping = self.rules[vk]
-            press = self.active.setdefault(vk, Press(Mapping(vk, "disabled")))
-            mouse_outputs = [output for output in press.outputs if output[0] == "mouse"]
-            self.release(Press(mapping, mouse_outputs))
-            press.outputs[:] = [output for output in press.outputs if output[0] != "mouse"]
-            output = ("mouse", mapping.button)
-            if mapping.kind == "mouse_toggle" and output in self.toggled:
-                self.toggled.remove(output)
-                self.release(Press(mapping, [output]))
-            press.mapping = Mapping(vk, "disabled")
-        for vk in controls:
+            if vk in self.shortcut_controls:
+                continue
+            self.pending_ctrl.pop(vk, None)
             press = self.active[vk]
-            if ("key", vk) not in press.outputs:
-                self.acquire(("key", vk), press)
-            self.paste_controls.add(vk)
-        press = Press(Mapping(0x56, keys=[0x56]))
-        self.active[0x56] = press
-        was_held = self.owners[("key", 0x56)] or 0x56 in self.forwarded
-        self.acquire(("key", 0x56), press)
-        if was_held:
-            self.emit(("key", 0x56, True))
+            mouse_outputs = [output for output in press.outputs if output[0] == "mouse"]
+            self.release(Press(press.mapping, mouse_outputs))
+            press.outputs[:] = [output for output in press.outputs if output[0] != "mouse"]
+            press.mapping = Mapping(vk, "disabled")
+            self.acquire(("key", vk), press)
+            self.shortcut_controls.add(vk)
+        # Sticky modifiers held before Ctrl were not forwarded. Make them
+        # physical-equivalent for this chord rather than silently dropping them.
+        for modifier in sorted((self.physical & (SHIFT | ALT | WIN)) - self.forwarded - self.active.keys() - self.rules.keys() - {incoming}):
+            press = Press(Mapping(modifier, keys=[modifier]))
+            self.active[modifier] = press
+            self.shortcut_keys.add(modifier)
+            self.modifier_used.add(modifier)
+            self.acquire(("key", modifier), press)
         return True
 
     def move(self, direction):
@@ -273,13 +316,21 @@ class Engine:
 
     def tick(self):
         if self.enabled:
+            # The explicit hold action can still drag after a short grace
+            # period. Simple clicks are always deferred until Ctrl release.
+            now = self.clock()
+            for vk, pressed in tuple(self.pending_ctrl.items()):
+                press = self.active.get(vk)
+                if press and press.mapping.kind == "mouse_hold" and now - pressed >= .25:
+                    self.pending_ctrl.pop(vk)
+                    self.acquire(("mouse", press.mapping.button), press)
             self.tick_sequence()
             for press in tuple(self.active.values()):
                 if press.mapping.kind == "move":
                     self.move(press.mapping.direction)
 
     def tick_sequence(self):
-        if not self.enabled or not self.sequences or self.forwarded & MODIFIERS or self.paste_controls:
+        if not self.enabled or not self.sequences or self.forwarded & MODIFIERS or self.shortcut_controls or self.pending_ctrl:
             return
         now = self.clock()
         run = self.sequences[0]

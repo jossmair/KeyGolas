@@ -40,8 +40,12 @@ def test_remapped_modifier_is_not_used_as_sticky_modifier():
     engine = Engine(events.append)
     engine.configure(Profile(sticky_modifiers=True, mappings=[Mapping(0xA2, "mouse_hold")]))
     engine.event(0xA2, True)
-    assert not engine.event(65, True)
-    assert events == [("mouse", "left", True)]
+    assert engine.event(65, True)
+    assert events == [("key", 0xA2, True), ("key", 65, True)]
+    assert engine.event(65, False)
+    assert engine.event(0xA2, False)
+    assert events[-2:] == [("key", 65, False), ("key", 0xA2, False)]
+    assert not engine.latched
 
 
 def test_remapped_ctrl_preserves_number_shortcuts():

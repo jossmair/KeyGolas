@@ -2,7 +2,7 @@
 
 Adaptez votre clavier et votre souris sous Windows : remappez des touches, utilisez un clavier virtuel AZERTY et faites défiler sans molette.
 
-[Télécharger KeyGolas 1.3.11 : installateur et version portable](https://github.com/jossmair/KeyGolas/releases/tag/v1.3.11) · [Voir La Salle des Boss](https://jossmair.github.io/salle-des-boss/logiciels/keygolas/)
+[Télécharger KeyGolas 1.3.13 : installateur et version portable](https://github.com/jossmair/KeyGolas/releases/tag/v1.3.13) · [Voir La Salle des Boss](https://jossmair.github.io/salle-des-boss/logiciels/keygolas/)
 
 ## KeyGolas en images
 
@@ -125,3 +125,8 @@ python scripts/package_release.py
 Les essais natifs utilisent leurs propres réglages et leurs propres fenêtres. `--no-hooks` ouvre l’interface sans intercepter le clavier ; `--config-dir CHEMIN` isole les réglages ; `--smoke-test` vérifie le lancement puis se ferme, avec les adaptations en pause.
 
 Les écrans sécurisés Windows, Ctrl + Alt + Suppr et certaines touches Fn ne sont pas remappables. Les applications administrateur peuvent bloquer les entrées venant d’un programme sans les mêmes droits. Les tests et leurs limites sont décrits dans `docs/VALIDATION.md` ; les licences sont dans `docs/licenses`.
+
+
+### Ctrl et clic souris
+
+Si Ctrl gauche ou droit est affecté à un clic simple, le clic se produit au relâchement de Ctrl seul. Ctrl+C, Ctrl+V, Ctrl+Z et les autres combinaisons conservent leur fonction normale. Pour le clic maintenu, un appui isolé de 250 ms permet de commencer un glisser-déposer. Le démarrage de la version Microsoft Store utilise la tâche Windows native, désactivée tant que vous ne l’activez pas.

@@ -13,6 +13,8 @@ def test_restore_one_ctrl_preserves_other_mappings_profiles_and_running_state(tm
     controller.active = True
     controller.service = Service(profile)
     controller.service.engine.event(0xA2, True)
+    controller.service.engine.pending_ctrl[0xA2] -= .3
+    controller.service.engine.tick()
     other = deepcopy(settings.profiles[1])
     assert controller.restore_key(0xA2)
     assert controller.settings.profile.mappings == [Mapping(0xA3, "mouse_hold")]

@@ -3,7 +3,7 @@ from PySide6.QtCore import QEvent, Qt, QSize
 from PySide6.QtWidgets import QHBoxLayout, QPlainTextEdit, QPushButton, QStackedWidget, QVBoxLayout, QWidget
 
 from .config import Mapping
-from .keys import EMERGENCY, KEYS, MODIFIERS, combo_name, normalize_key
+from .keys import CTRL, EMERGENCY, KEYS, MODIFIERS, combo_name, normalize_key
 from .theme import GoldButton, BackdropDialog, label, utility_icon
 from .widgets import ChoiceBox, Switch
 from .device_picker import DevicePicker
@@ -278,6 +278,11 @@ class MappingDialog(BackdropDialog):
             page.setSizePolicy(QSizePolicy.Preferred, policy)
         self.stack.setCurrentWidget(self.pages[kind])
         page = self.pages[kind]
+        if kind in ("mouse_click", "mouse_hold"):
+            if self.source.currentData() in CTRL:
+                page.setText("Ctrl seul : clic au relâchement. Ctrl + une touche : raccourci normal." if kind == "mouse_click" else "Ctrl seul maintenu 250 ms : glisser-déposer. Ctrl + une touche : raccourci normal.")
+            else:
+                page.setText("Gardez la touche appuyée pour glisser. Relâchez pour déposer.")
         if page.layout():
             page.layout().activate()
         self.stack.setFixedHeight(max(42, page.minimumSizeHint().height()))

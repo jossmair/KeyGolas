@@ -28,7 +28,7 @@ def main(argv=None):
     try:
         if not guard.acquire():
             application = QCoreApplication([sys.argv[0]])
-            if not args.smoke_test:
+            if not args.smoke_test and not args.minimized:
                 # The first process may still be creating its window/server.
                 deadline = time.monotonic() + 3
                 while time.monotonic() < deadline:

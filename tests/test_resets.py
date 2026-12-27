@@ -35,6 +35,8 @@ def test_normal_keyboard_releases_click_retains_rules_and_keeps_next_launch_acti
     controller = configured
     before = deepcopy(controller.settings.profile)
     controller.service.engine.event(0xA2, True)
+    controller.service.engine.pending_ctrl[0xA2] -= .3
+    controller.service.engine.tick()
     assert controller.restore_keyboard()
     assert controller.service.events[-1] == ("mouse", "left", False)
     assert not controller.active

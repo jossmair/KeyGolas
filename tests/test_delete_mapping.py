@@ -21,7 +21,9 @@ def test_deleting_held_mouse_rule_releases_click_preserves_others_and_active_sta
     controller.service.engine.event(0xA2, True)
     assert controller.delete_mapping(0xA2)
     assert controller.active
-    assert controller.service.events == [("mouse", "left", True), ("mouse", "left", False)]
+    assert controller.service.events == []
+    assert controller.service.engine.event(0xA2, False)
+    assert controller.service.events == []
     assert controller.settings.profile.mappings == [Mapping(0x70, "original", enabled=False)]
     assert controller.settings.profiles[1] == other
     assert Settings.load(controller.path) == controller.settings
@@ -46,7 +48,9 @@ def test_failed_deletion_backup_keeps_profile_and_held_click_intact(tmp_path):
     with patch.object(controller, "backup", side_effect=OSError("disque indisponible")):
         assert not controller.delete_mapping(0xA2)
     assert controller.settings == before
-    assert controller.service.events == [("mouse", "left", True)]
+    assert controller.service.events == []
+    assert controller.service.engine.event(0xA2, False)
+    assert controller.service.events == [("mouse", "left", True), ("mouse", "left", False)]
     controller.stop()
 
 

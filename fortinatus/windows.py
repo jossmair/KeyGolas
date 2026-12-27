@@ -13,6 +13,7 @@ from .engine import Engine
 from .branding import LEGACY_NAME
 APP_NAME = "Claviernator"  # Stable Windows startup value
 from .keys import EXTENDED, normalize_key
+from .msix_startup import is_packaged, native_state, native_set
 
 TAG = 0x464F5254  # Only our own synthetic events bypass remapping.
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
@@ -384,6 +385,8 @@ def startup_command(config_dir=None):
 
 
 def startup_enabled():
+    if is_packaged():
+        return native_state().enabled
     import winreg
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as key:
@@ -400,6 +403,9 @@ def startup_enabled():
 
 
 def set_startup(enabled, config_dir=None):
+    if is_packaged():
+        native_set(enabled)
+        return
     import winreg
     with winreg.CreateKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as key:
         if enabled:
@@ -413,6 +419,8 @@ def set_startup(enabled, config_dir=None):
 
 def migrate_startup_name():
     """Rename an existing entry without enabling startup or changing its command."""
+    if is_packaged():
+        return
     import winreg
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_QUERY_VALUE | winreg.KEY_SET_VALUE) as key:

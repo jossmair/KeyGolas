@@ -1,6 +1,6 @@
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtWidgets import (QHBoxLayout, QMainWindow,
-                              QPushButton, QScrollArea, QSizeGrip, QSizePolicy, QVBoxLayout, QWidget)
+                              QPushButton, QMessageBox, QScrollArea, QSizeGrip, QSizePolicy, QVBoxLayout, QWidget)
 from . import __version__
 from .keys import combo_name, key_name
 from .profile_actions import ProfileActions
@@ -246,9 +246,13 @@ class MainWindow(QMainWindow, ProfileActions):
         except OSError as exc:
             if control:
                 control.blockSignals(True)
-                control.setChecked(not enabled)
+                try:
+                    control.setChecked(startup_enabled())
+                except OSError:
+                    control.setChecked(not enabled)
                 control.blockSignals(False)
             self.show_notice(str(exc))
+            QMessageBox.warning(self, "Démarrage avec Windows", str(exc))
 
     def confirm_reset(self, title, description):
         dialog = BackdropDialog(self)
@@ -380,6 +384,7 @@ class OptionsDialog(BackdropDialog):
         self.startup.blockSignals(True)
         try:
             self.startup.setChecked(startup_enabled())
+            self.startup.setEnabled(True)
         except OSError:
             self.startup.setEnabled(False)
         self.startup.blockSignals(False)

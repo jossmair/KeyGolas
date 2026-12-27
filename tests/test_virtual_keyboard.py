@@ -212,6 +212,10 @@ def test_orb_follows_pointer_monitor_even_if_companion_is_on_previous_screen(app
     screen.availableGeometry.return_value = area
     manager = VirtualKeyboardManager.__new__(VirtualKeyboardManager)
     manager.stopped = False
+    manager.controller = SimpleNamespace(settings=Settings())
+    manager.arrows = []
+    manager.orb_heights = {}
+    monkeypatch.delenv("ERGONATUS_ORB_LAYOUT", raising=False)
     manager.orb = Mock(down=False)
     manager.orb.isVisible.return_value = False
     manager.orb.size.return_value = QSize(36, 36)
@@ -294,7 +298,7 @@ def test_reopening_keyboard_restores_manual_position_on_same_screen(app, tmp_pat
         manager.panel.hide_keyboard()
         manager.toggle()
         assert manager.panel.pos() == position
-        assert manager.orb.size() == QSize(48, 48)
+        assert manager.orb.size() == QSize(36, 36)
         assert manager.panel.size() == QSize(640, 260)
     finally:
         manager.stop()
