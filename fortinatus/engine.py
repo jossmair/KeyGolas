@@ -46,6 +46,8 @@ class Engine:
         self.shortcut_controls = set()
         self.shortcut_keys = set()
         self.pending_ctrl = {}  # Ctrl mouse actions wait to distinguish taps from shortcuts.
+        self.voxcalibur_active = False
+        self.vox_shift_passthrough = False
 
     def configure(self, profile, enabled=True):
         profile.validate()
@@ -53,6 +55,12 @@ class Engine:
         self.profile = profile
         self.rules = {m.source: m for m in profile.mappings if m.enabled}
         self.enabled = enabled
+
+    def set_voxcalibur_active(self, active):
+        self.voxcalibur_active = bool(active)
+        if active:
+            # Do not let a previously latched left Shift outlive the reservation.
+            self.latched.discard(0xA0)
 
     def acquire(self, output, press):
         self.owners[output] += 1
@@ -119,6 +127,17 @@ class Engine:
             self.physical.add(vk)
         else:
             self.physical.discard(vk)
+        # Voxcalibur's default hotkey needs both real hardware events.
+        # Reservation is per physical press, so starting or stopping Vox
+        # while a key is held never mixes one native edge and one mapped edge.
+        if vk == 0xA0 and (self.vox_shift_passthrough
+                or (down and not repeated and self.voxcalibur_active and vk not in self.drain)):
+            self.vox_shift_passthrough = down
+            if not down:
+                self.last_release[vk] = now
+                self.modifier_used.discard(vk)
+                self.latched.discard(vk)
+            return False
         if vk == EMERGENCY and down and self.enabled:
             self.pause()
             self.drain.add(vk)

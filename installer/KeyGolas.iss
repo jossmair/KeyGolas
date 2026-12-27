@@ -1,12 +1,12 @@
 [Setup]
 AppId=KeyGolas.JossMair
 AppName=KeyGolas
-AppVersion=1.3.13
+AppVersion=1.3.14
 DefaultDirName={localappdata}\Programs\KeyGolas
 DefaultGroupName=KeyGolas
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
-OutputBaseFilename=KeyGolas-1.3.13-Setup
+OutputBaseFilename=KeyGolas-1.3.14-Setup
 SetupIconFile=KeyGolas.ico
 UninstallDisplayIcon={app}\KeyGolas.exe
 Compression=lzma2
@@ -15,7 +15,7 @@ CloseApplications=yes
 [Languages]
 Name: "french"; MessagesFile: "compiler:Languages\French.isl"
 [Files]
-Source: "..\dist\KeyGolas-1.3.13\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\dist\KeyGolas-1.3.14\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 [Icons]
 Name: "{autoprograms}\KeyGolas"; Filename: "{app}\KeyGolas.exe"

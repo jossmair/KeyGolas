@@ -14,6 +14,7 @@ from .branding import LEGACY_NAME
 APP_NAME = "Claviernator"  # Stable Windows startup value
 from .keys import EXTENDED, normalize_key
 from .msix_startup import is_packaged, native_state, native_set
+from .vox_compat import bypass_injected, hook_result, voxcalibur_running
 
 TAG = 0x464F5254  # Only our own synthetic events bypass remapping.
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
@@ -279,11 +280,25 @@ class HookService:
 
             self.engine = Engine(emit, self.on_notice)
             self.engine.configure(*self.initial)
+            next_vox_check = 0.0
+
+            def refresh_voxcalibur():
+                nonlocal next_vox_check
+                now = time.monotonic()
+                if now >= next_vox_check:
+                    next_vox_check = now + .5
+                    running = voxcalibur_running(kernel)
+                    if running is not None:
+                        self.engine.set_voxcalibur_active(running)
+
+            refresh_voxcalibur()
 
             def procedure(code, message, address):
                 if code >= 0 and message in (0x100, 0x101, 0x104, 0x105):
                     data = ctypes.cast(address, ctypes.POINTER(HookData)).contents
-                    if data.extra != TAG:
+                    # Voxcalibur's direct text and Ctrl+V insertion must not
+                    # be reinterpreted as KeyGolas physical mouse shortcuts.
+                    if not bypass_injected(data.flags, data.extra, TAG, self.engine.voxcalibur_active):
                         try:
                             previous = self.engine.enabled
                             vk = normalize_key(data.vk, data.scan, data.flags)
@@ -293,7 +308,8 @@ class HookService:
                                     dispatcher.cancel()
                                 self.on_state(self.engine.enabled)
                             if swallowed:
-                                return 1
+                                return hook_result(True, self.engine.voxcalibur_active and not data.flags & 0x10,
+                                                   lambda: user.CallNextHookEx(None, code, message, address))
                         except Exception as exc:
                             dispatcher.cancel()
                             self.engine.pause()
@@ -323,6 +339,7 @@ class HookService:
                 if status == -1:
                     raise ctypes.WinError(ctypes.get_last_error())
                 if msg.message == 0x113:
+                    refresh_voxcalibur()
                     if not text_errors.empty():
                         error = text_errors.get_nowait()
                         dispatcher.cancel()

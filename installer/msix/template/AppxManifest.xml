@@ -3,7 +3,7 @@
  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
  IgnorableNamespaces="uap rescap">
- <Identity Name="JossTice.KeyGolas" Publisher="CN=2728E0D5-AEAA-431C-B6C2-77D70B4C34FB" Version="1.3.13.0" ProcessorArchitecture="x64"/>
+ <Identity Name="JossTice.KeyGolas" Publisher="CN=2728E0D5-AEAA-431C-B6C2-77D70B4C34FB" Version="1.3.14.0" ProcessorArchitecture="x64"/>
  <Properties><DisplayName>KeyGolas</DisplayName><PublisherDisplayName>JossTice</PublisherDisplayName><Description>Adaptation du clavier et de la souris sous Windows.</Description><Logo>Assets\StoreLogo.png</Logo></Properties>
  <Resources><Resource Language="fr-FR"/></Resources>
  <Dependencies><TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0"/></Dependencies>

@@ -1,0 +1,133 @@
+name: KeyGolas 1.3.14 Windows release
+on:
+  push:
+    branches: ['release/keygolas-v1.3.14']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: keygolas-release-1.3.14
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 40
+    env:
+      QT_QPA_PLATFORM: offscreen
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.7'
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Dependencies
+        shell: pwsh
+        run: |
+          python -m pip install PySide6-Essentials==6.10.1 pyinstaller==6.18.0 pytest pillow comtypes
+          if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed' }
+      - name: Full regression tests
+        shell: pwsh
+        run: |
+          python -m pytest -q
+          if ($LASTEXITCODE -ne 0) { throw 'Tests failed' }
+          $policy = Join-Path $env:RUNNER_TEMP 'startup-policy.exe'
+          cl.exe /nologo /EHsc /std:c++20 /MT tests/msix_startup_policy.cpp "/Fe:$policy"
+          if ($LASTEXITCODE -ne 0) { throw 'Native policy compile failed' }
+          & $policy
+          if ($LASTEXITCODE -ne 0) { throw 'Native policy test failed' }
+      - name: Build classic application
+        shell: pwsh
+        run: |
+          python -m PyInstaller --noconfirm KeyGolas.spec
+          if ($LASTEXITCODE -ne 0) { throw 'PyInstaller failed' }
+          $app = Join-Path $PWD 'dist/KeyGolas-1.3.14/KeyGolas.exe'
+          if (!(Test-Path $app)) { throw 'Missing executable' }
+          if ((Get-Item $app).VersionInfo.FileVersion -ne '1.3.14') { throw 'Unexpected executable version' }
+          $qa = Join-Path $env:RUNNER_TEMP 'keygolas-qa'
+          $process = Start-Process -FilePath $app -ArgumentList @('--no-hooks','--smoke-test',('--config-dir="'+$qa+'"')) -PassThru -WindowStyle Hidden
+          if (!$process.WaitForExit(30000)) { $process.Kill(); throw 'Startup smoke-test timeout' }
+          if ($process.ExitCode -ne 0) { throw 'Startup smoke-test failed' }
+      - name: Package native Store startup task
+        shell: pwsh
+        run: |
+          $stage = Join-Path $env:RUNNER_TEMP 'KeyGolas-Store-1314'
+          Copy-Item installer/msix/template $stage -Recurse
+          Copy-Item dist/KeyGolas-1.3.14 "$stage/App" -Recurse
+          Copy-Item LICENSE "$stage/App/LICENSE"
+          & installer/msix/stage-startup.ps1 -PackageRoot $stage
+          if (!(Test-Path "$stage/App/KeyGolasStartup.exe")) { throw 'Native startup helper missing' }
+          $makeappx = Get-ChildItem 'C:/Program Files (x86)/Windows Kits/10/bin/*/x64/makeappx.exe' | Sort-Object FullName -Descending | Select-Object -First 1
+          if (!$makeappx) { throw 'MakeAppx unavailable' }
+          $out = Join-Path $PWD 'dist-store'
+          New-Item -ItemType Directory -Force $out | Out-Null
+          $msix = Join-Path $out 'KeyGolas-1.3.14-x64-Store.msix'
+          & $makeappx.FullName pack /d $stage /p $msix /o
+          if ($LASTEXITCODE -ne 0) { throw 'MakeAppx pack failed' }
+          $check = Join-Path $env:RUNNER_TEMP 'KeyGolas-Store-verify-1314'
+          & $makeappx.FullName unpack /p $msix /d $check /o
+          if ($LASTEXITCODE -ne 0) { throw 'MakeAppx unpack failed' }
+          [xml]$manifest=Get-Content "$check/AppxManifest.xml" -Raw
+          $ns=[Xml.XmlNamespaceManager]::new($manifest.NameTable)
+          $ns.AddNamespace('f',$manifest.DocumentElement.NamespaceURI)
+          $ns.AddNamespace('desktop','http://schemas.microsoft.com/appx/manifest/desktop/windows10')
+          $extension=$manifest.SelectSingleNode("//desktop:Extension[@Category='windows.startupTask']",$ns)
+          $task=$extension.SelectSingleNode('desktop:StartupTask',$ns)
+          if ($manifest.Package.Identity.Name -ne 'JossTice.KeyGolas' -or $manifest.Package.Identity.Version -ne '1.3.14.0' -or $manifest.Package.Identity.ProcessorArchitecture -ne 'x64' -or $task.TaskId -ne 'KeyGolasStartup' -or $task.Enabled -ne 'false' -or $extension.Executable -ne 'App\KeyGolasStartup.exe') { throw 'Wrong Store identity or startup declaration' }
+          foreach ($name in 'KeyGolas.exe','KeyGolasStartup.exe') {
+            if ((Get-FileHash "$check/App/$name").Hash -ne (Get-FileHash "$stage/App/$name").Hash) { throw "Binary mismatch $name" }
+          }
+          "$((Get-FileHash $msix).Hash.ToLowerInvariant()) *KeyGolas-1.3.14-x64-Store.msix" | Set-Content "$out/SHA256SUMS.txt" -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KeyGolas-1.3.14-Store
+          path: dist-store/*
+          if-no-files-found: error
+      - name: Build portable and Windows installer
+        shell: pwsh
+        run: |
+          $out = Join-Path $PWD 'dist-release'
+          New-Item -ItemType Directory -Force $out | Out-Null
+          Copy-Item LICENSE dist/KeyGolas-1.3.14/LICENSE
+          Compress-Archive -Path dist/KeyGolas-1.3.14 -DestinationPath "$out/KeyGolas-1.3.14-portable-windows-x64.zip" -CompressionLevel Optimal
+          $iscc = 'C:/Program Files (x86)/Inno Setup 6/ISCC.exe'
+          if (!(Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'Inno Setup unavailable' }
+          }
+          & $iscc "/O$out" '/Qp' "$PWD/installer/KeyGolas.iss"
+          if ($LASTEXITCODE -ne 0) { throw 'Setup build failed' }
+          git archive --format=zip --prefix=KeyGolas-1.3.14/ -o "$out/KeyGolas-1.3.14-source.zip" HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Source archive failed' }
+          $check = Join-Path $env:RUNNER_TEMP 'keygolas-portable-verify'
+          Expand-Archive "$out/KeyGolas-1.3.14-portable-windows-x64.zip" $check
+          if ((Get-FileHash "$check/KeyGolas-1.3.14/KeyGolas.exe").Hash -ne (Get-FileHash 'dist/KeyGolas-1.3.14/KeyGolas.exe').Hash) { throw 'Portable binary mismatch' }
+          $install = Join-Path $env:RUNNER_TEMP 'keygolas-install'
+          $setup = Join-Path $out 'KeyGolas-1.3.14-Setup.exe'
+          $process=Start-Process -FilePath $setup -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/NOICONS',('/DIR="'+$install+'"')) -Wait -PassThru -WindowStyle Hidden
+          if ($process.ExitCode -ne 0 -or !(Test-Path "$install/KeyGolas.exe")) { throw 'Installer smoke-test failed' }
+          if ((Get-FileHash "$install/KeyGolas.exe").Hash -ne (Get-FileHash 'dist/KeyGolas-1.3.14/KeyGolas.exe').Hash) { throw 'Installer binary mismatch' }
+          $process=Start-Process -FilePath "$install/unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru -WindowStyle Hidden
+          if ($process.ExitCode -ne 0 -or (Test-Path "$install/KeyGolas.exe")) { throw 'Uninstall smoke-test failed' }
+          Get-ChildItem $out -File | Sort-Object Name | ForEach-Object { "$((Get-FileHash $_.FullName).Hash.ToLowerInvariant()) *$($_.Name)" } | Set-Content "$out/SHA256SUMS.txt" -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KeyGolas-1.3.14-Windows
+          path: dist-release/*
+          if-no-files-found: error
+      - name: Publish verified Windows release
+        if: github.ref == 'refs/heads/release/keygolas-v1.3.14'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = 'v1.3.14'
+          gh release view $tag --repo $env:GITHUB_REPOSITORY --json tagName 2>$null
+          if ($LASTEXITCODE -eq 0) { throw 'Release already exists' }
+          $notes=Join-Path $env:RUNNER_TEMP 'keygolas-notes.txt'
+          @('KeyGolas 1.3.14 – Stable', '', '- Ctrl seul affecté à la souris : clic au relâchement ; Ctrl+C, Ctrl+V, Ctrl+Z et autres raccourcis préservés.', '- Déclenchement du clic maintenu après 250 ms pour les affectations Ctrl.', '- Version Microsoft Store : démarrage natif Windows sur activation explicite.', '- Compatibilité Voxcalibur : Maj gauche et insertions de texte préservées lorsque la dictée est active.', '- Installateur et portable Windows x64, sources et empreintes SHA-256.') | Set-Content $notes -Encoding utf8
+          $files=Get-ChildItem dist-release -File | ForEach-Object FullName
+          gh release create $tag --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --latest --title 'KeyGolas 1.3.14' --notes-file $notes @files
+          if ($LASTEXITCODE -ne 0) { throw 'Release publication failed' }
