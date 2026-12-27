@@ -313,7 +313,7 @@ class OptionsDialog(BackdropDialog):
         aids_layout.addWidget(label("Aides de frappe", "CardTitle"))
         self.checks = []
         for text, name, general in [("Raccourcis une touche après l’autre", "sticky_modifiers", False),
-                                    ("Une seule lettre par appui prolongé", "suppress_repeat", False)]:
+                                    ("Une lettre ou un chiffre par appui prolongé", "suppress_repeat", False)]:
             checkbox = Switch(text)
             checkbox.toggled.connect(lambda value, n=name, g=general: self.set_option(n, value, g))
             aids_layout.addWidget(checkbox)

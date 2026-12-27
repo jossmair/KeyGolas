@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 import time
 
 from .config import Mapping, Profile
-from .keys import ALT, CTRL, EMERGENCY, MODIFIERS, SHIFT, SYMBOLS, WIN
+from .keys import ALPHANUMERIC, ALT, CTRL, EMERGENCY, MODIFIERS, SHIFT, SYMBOLS, WIN
 
 
 @dataclass
@@ -188,15 +188,18 @@ class Engine:
         if down and repeated:
             press = self.active.get(vk)
             if press:
-                if not self.profile.suppress_repeat:
-                    if press.repeat_text:
+                if press.repeat_text:
+                    # Number-row inversion still represents a physical digit key.
+                    if not (self.profile.suppress_repeat and vk in ALPHANUMERIC):
                         self.emit(("text", press.repeat_text))
-                    elif press.mapping.kind == "key" and len(press.mapping.keys) == 1:
-                        self.emit(("key", press.mapping.keys[-1], True))
-                    elif press.mapping.kind == "wheel":
-                        self.emit(("wheel", press.mapping.amount))
+                elif press.mapping.kind == "key" and len(press.mapping.keys) == 1:
+                    target = press.mapping.keys[0]
+                    if not (self.profile.suppress_repeat and target in ALPHANUMERIC):
+                        self.emit(("key", target, True))
+                elif press.mapping.kind == "wheel":
+                    self.emit(("wheel", press.mapping.amount))
                 return True
-            return self.profile.suppress_repeat or (
+            return (self.profile.suppress_repeat and vk in ALPHANUMERIC) or (
                 self.profile.sticky_modifiers and vk in MODIFIERS and vk not in self.rules)
         if (down and self.profile.debounce_ms and vk not in MODIFIERS
                 and (now - self.last_release.get(vk, -100)) * 1000 < self.profile.debounce_ms):

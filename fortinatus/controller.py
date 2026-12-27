@@ -5,7 +5,7 @@ from uuid import uuid4
 from PySide6.QtCore import QObject, Signal
 
 from .config import Mapping, Profile, Settings
-from .keys import EMERGENCY, KEYS, MODIFIERS, SYMBOLS, key_name
+from .keys import ALPHANUMERIC, EMERGENCY, KEYS, MODIFIERS, SYMBOLS, key_name
 from .windows import HookService, set_startup, startup_enabled
 
 
@@ -144,7 +144,7 @@ class Controller(QObject):
             return False
         profile = self.settings.profile
         current = next((m for m in profile.mappings if m.source == source), None)
-        exception = (profile.sticky_modifiers or profile.suppress_repeat
+        exception = (profile.sticky_modifiers or (profile.suppress_repeat and source in ALPHANUMERIC)
                      or (profile.debounce_ms > 0 and source not in MODIFIERS)
                      or (profile.invert_numbers and source in SYMBOLS))
         if (current is None and not exception) or (current and current.enabled and current.kind == "original" and exception):

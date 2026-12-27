@@ -2,7 +2,7 @@
 
 Adaptez votre clavier et votre souris sous Windows : remappez des touches, utilisez un clavier virtuel AZERTY et faites défiler sans molette.
 
-[Télécharger KeyGolas 1.3.15 : installateur et version portable](https://github.com/jossmair/KeyGolas/releases/tag/v1.3.15) · [Voir La Salle des Boss](https://jossmair.github.io/salle-des-boss/logiciels/keygolas/)
+[Télécharger KeyGolas 1.3.16 : installateur et version portable](https://github.com/jossmair/KeyGolas/releases/tag/v1.3.16) · [Voir La Salle des Boss](https://jossmair.github.io/salle-des-boss/logiciels/keygolas/)
 
 ## KeyGolas en images
 
@@ -134,3 +134,7 @@ Si Ctrl gauche ou droit est affecté à un clic de souris, un appui court isolé
 ### Avec Voxcalibur
 
 Lorsque Voxcalibur est en cours d’exécution, KeyGolas réserve temporairement Maj gauche à la dictée et laisse ses insertions de texte passer. Les affectations du profil sont conservées et reprennent lorsque Voxcalibur est arrêté. Les combinaisons physiques restent visibles au moteur de dictée pour éviter un déclenchement parasite lorsqu’une autre touche est remappée.
+
+### Une lettre ou un chiffre par appui prolongé
+
+Cette aide de frappe bloque uniquement les répétitions des lettres A–Z et des chiffres de la rangée numérique ou du pavé numérique. Les flèches, Retour arrière, Suppr, Espace, Tabulation et les autres commandes conservent leur répétition habituelle, y compris les défilements remappés.
