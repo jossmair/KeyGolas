@@ -1,0 +1,50 @@
+name: Publish already verified KeyGolas 1.3.17 archives
+on:
+  push:
+    branches: ['release/publish-keygolas-v1.3.17']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: jossmair/KeyGolas
+    steps:
+      - name: Fetch and verify the completed Windows build
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api repos/$REPO/actions/jobs/161221176302 --jq '[.steps[] | select(.name=="Full regression tests" or .name=="Build classic application" or .name=="Package native Store startup task" or .name=="Build portable and Windows installer") | .conclusion] | length == 4 and all(. == "success")' | grep -Fx true
+          gh api repos/$REPO/actions/artifacts/17987866252/zip > windows.zip
+          echo '849e2d52f677d1dce18d8c451c90949ab96b05d389b74f5c9c3aee78897c32c2  windows.zip' | sha256sum -c -
+          test "$(stat -c %s windows.zip)" = 108868501
+          mkdir verified
+          unzip -q windows.zip -d verified
+          cd verified
+          sha256sum -c SHA256SUMS.txt
+          unzip -t KeyGolas-1.3.17-portable-windows-x64.zip >/dev/null
+          unzip -t KeyGolas-1.3.17-source.zip >/dev/null
+          test -s KeyGolas-1.3.17-Setup.exe
+          test "$(find . -maxdepth 1 -type f | wc -l)" = 4
+      - name: Publish the verified release
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view v1.3.17 --repo "$REPO" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite"; exit 1
+          fi
+          cat > notes.md <<'END'
+          # KeyGolas 1.3.17 – Stable
+
+          - Onglet Mail : quinze terminaisons de messagerie en un clic.
+          - Jusqu'à cinq domaines personnalisés, enregistrés uniquement sur votre PC.
+          - Retour arrière virtuel et bouton Effacer répétables lors d'un appui maintenu.
+          - Les correctifs de la 1.3.16 (raccourcis Ctrl, clic maintenu, Voxcalibur et démarrage natif Store) restent inclus.
+          - Installateur et portable Windows x64, sources et empreintes SHA-256. 494 tests réussis, installateur et portable vérifiés.
+          END
+          gh release create v1.3.17 --repo "$REPO" --target ec77d4459e52de07de45432c7fa0bb50ca52e7ca --title "KeyGolas 1.3.17" --notes-file notes.md --draft verified/*
+          gh release view v1.3.17 --repo "$REPO" --json isDraft,assets,targetCommitish --jq '.isDraft and .targetCommitish=="ec77d4459e52de07de45432c7fa0bb50ca52e7ca" and (.assets | length==4 and all(.state=="uploaded"))' | grep -Fx true
+          gh release edit v1.3.17 --repo "$REPO" --draft=false --latest
+
