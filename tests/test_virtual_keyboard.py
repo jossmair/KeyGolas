@@ -472,14 +472,14 @@ def test_erase_is_available_on_every_page_and_never_empties_prepared_text(keyboa
     keyboard.set_target(EditingTarget(1, 2, 3, "Champ sélectionné"))
     keyboard.append_text("Texte à conserver")
     keyboard.show()
-    for page in range(3):
+    for page in range(keyboard.stack.count()):
         keyboard.stack.setCurrentIndex(page)
         app.processEvents()
         assert keyboard.erase_button.isVisible() and keyboard.erase_button.isEnabled()
         keyboard.toggle_modifier(0xA2, True)
         keyboard.erase_button.click()
         assert keyboard.text == "Texte à conserver" and not keyboard.modifiers
-    assert keys == [[8], [8], [8]]  # Never send Ctrl+Backspace (whole word).
+    assert keys == [[8]] * keyboard.stack.count()  # Never send Ctrl+Backspace (whole word).
     keyboard.clear_text()
     assert keyboard.erase_button.isEnabled()  # The target can be edited with no draft.
     keyboard.set_target(None)
@@ -509,7 +509,7 @@ def test_keyboard_background_is_parchment_but_keys_remain_readable(keyboard, app
 
 def test_page_tabs_and_actions_stay_above_every_keyboard_page(keyboard, app):
     keyboard.show()
-    for page in range(3):
+    for page in range(keyboard.stack.count()):
         keyboard.stack.setCurrentIndex(page)
         app.processEvents()
         central = keyboard.stack.geometry()

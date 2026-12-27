@@ -12,6 +12,7 @@ from .click_tracker import ClickTracker
 from .hover_scroll import HoverScrollArrow
 from .theme import background
 from .virtual_keyboard import VirtualKeyboard
+from .mail_domains import load_custom_domains
 from .work_area import available_area
 
 
@@ -293,6 +294,7 @@ class VirtualKeyboardManager:
             return
         visible = self.allowed and self.controller.settings.virtual_keyboard
         self.panel.set_direct_input(self.controller.settings.keyboard_direct_input)
+        self.panel.set_mail_domains(load_custom_domains(self.controller.path))
         arrows_visible = visible and self.controller.settings.hover_scroll
         for arrow in self.arrows:
             arrow.setEnabled(self.controller.active and not self.tracking_error)

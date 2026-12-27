@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QGridLayout, QHBoxLay
 
 from .desktop_target import protect_tool_window, reject_mouse_activation
 from .keyboard_layout import CHARACTERS, LETTER_ROWS, NUMBER_KEYS, SPECIAL_KEYS, erase_character, unicode_character
+from .mail_domains import mail_suffixes
 from .theme import background, app_icon, label, paint_shell, trash_icon, utility_icon
 
 
@@ -124,12 +125,13 @@ class ResizeCorner(QWidget):
 
 
 class KeyCap(QPushButton):
-    def __init__(self, text, callback, parent=None, secondary="", checkable=False, height=40, minimum_width=32):
+    def __init__(self, text, callback, parent=None, secondary="", checkable=False, height=40, minimum_width=32, fit_text=False):
         super().__init__(text, parent)
         self.setObjectName("VirtualKey")
         self.setStyleSheet("QPushButton#VirtualKey {padding:0; border:none; min-height:0; background:transparent;"
                           "}")
         self.secondary = secondary
+        self.fit_text = fit_text
         self.setFocusPolicy(Qt.NoFocus)
         self.setCursor(Qt.PointingHandCursor)
         self.setCheckable(checkable)
@@ -161,7 +163,13 @@ class KeyCap(QPushButton):
         text_rect = rect.adjusted(5, 1, -5, -4)
         if self.secondary:
             text_rect.adjust(0, 4, 0, 0)
-        painter.drawText(text_rect, Qt.AlignCenter, self.text())
+        display = self.text()
+        if self.fit_text:
+            while font.pixelSize() > 11 and painter.fontMetrics().horizontalAdvance(display) > text_rect.width():
+                font.setPixelSize(font.pixelSize() - 1)
+                painter.setFont(font)
+            display = painter.fontMetrics().elidedText(display, Qt.ElideRight, max(0, int(text_rect.width())))
+        painter.drawText(text_rect, Qt.AlignCenter, display)
         if self.secondary:
             painter.setFont(QFont("Segoe UI", 6 if self.height() < 31 else 7))
             painter.setPen(QColor("#454426" if active else "#f2db99"))
@@ -270,6 +278,7 @@ class VirtualKeyboard(QWidget):
         header.addWidget(title)
         self.destination = label("Cliquez dans le champ où écrire.", "KeyboardDestination")
         self.destination.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        self.destination.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         self.destination.setAttribute(Qt.WA_TransparentForMouseEvents)
         header.addWidget(self.destination, 1)
         hide = tool_button("×", self.hide_keyboard)
@@ -297,11 +306,11 @@ class VirtualKeyboard(QWidget):
         self.tabs = QButtonGroup(self)
         self.stack = QStackedWidget()
         self.stack.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
-        for index, caption in enumerate(("Clavier", "Caractères", "Touches")):
+        for index, caption in enumerate(("Clavier", "Caractères", "Touches", "Mail")):
             item = tool_button(caption, lambda checked=False, i=index: self.stack.setCurrentIndex(i))
             item.setCheckable(True)
             self.tabs.addButton(item, index)
-            item.setFixedWidth(112 if index == 1 else 88)
+            item.setFixedWidth((84, 105, 82, 64)[index])
             tabs.addWidget(item)
         self.tabs.button(0).setChecked(True)
         self.stack.currentChanged.connect(lambda index: self.tabs.button(index).setChecked(True))
@@ -313,11 +322,15 @@ class VirtualKeyboard(QWidget):
         self.stack.addWidget(self.letters_page())
         self.stack.addWidget(self.characters_page())
         self.stack.addWidget(self.special_page())
+        self.stack.addWidget(self.mail_page())
         root.addWidget(self.stack, 1)
         self.erase_button = tool_button("Effacer", lambda: self.send_shortcut([0x08]), "KeyboardErase")
         self.erase_button.setText("⌫  Effacer")
         self.erase_button.setToolTip("Effacer le caractère avant le curseur dans le champ sélectionné")
         self.erase_button.setEnabled(False)
+        self.erase_button.setAutoRepeat(True)
+        self.erase_button.setAutoRepeatDelay(350)
+        self.erase_button.setAutoRepeatInterval(75)
         footer.addWidget(self.erase_button)
         self.error = label("", "KeyboardError")
         self.error.setWordWrap(True)
@@ -358,7 +371,7 @@ class VirtualKeyboard(QWidget):
         self.preview.setFixedHeight(36 if self.height() < 290 else 44)
         for control in (self.clear_button, self.erase_button, self.pick_button, self.insert_button):
             control.setFixedHeight(32 if self.height() < 290 else 40)
-        self.destination.setVisible(self.width() >= 710)
+        self.destination.setVisible(self.width() >= 770)
 
     def nativeEvent(self, event_type, message):
         handled, result = reject_mouse_activation(message)
@@ -468,7 +481,12 @@ class VirtualKeyboard(QWidget):
             self.add_character_key(row, char.lower())
         for data in [("é", "É", "", 0x32), ("è", "È", "", 0x37), (",", "?", "", 0xBC), (".", ";", "", 0xBE)]:
             self.add_character_key(row, *data)
-        row.addWidget(KeyCap("⌫", self.backspace), 2)
+        self.backspace_button = KeyCap("⌫", self.backspace)
+        self.backspace_button.setAccessibleName("Retour arrière")
+        self.backspace_button.setAutoRepeat(True)
+        self.backspace_button.setAutoRepeatDelay(350)
+        self.backspace_button.setAutoRepeatInterval(75)
+        row.addWidget(self.backspace_button, 2)
         row = self.new_row(layout)
         self.add_modifiers(row)
         self.altgr_button = KeyCap("AltGr", self.toggle_altgr, checkable=True)
@@ -483,6 +501,40 @@ class VirtualKeyboard(QWidget):
             item = KeyCap(caption, lambda checked, k=key: self.toggle_modifier(k, checked), checkable=True)
             self.modifier_buttons[key].append(item)
             row.addWidget(item, 1)
+
+    def mail_page(self):
+        page = QWidget()
+        self.mail_grid = QGridLayout(page)
+        self.mail_grid.setContentsMargins(0, 0, 0, 0)
+        self.mail_grid.setSpacing(4)
+        self.mail_buttons = []
+        self._mail_suffixes = ()
+        self.set_mail_domains(())
+        return page
+
+    def set_mail_domains(self, custom):
+        suffixes = mail_suffixes(custom)
+        if suffixes == self._mail_suffixes:
+            return
+        self._mail_suffixes = suffixes
+        for button in self.mail_buttons:
+            self.mail_grid.removeWidget(button)
+            button.hide()
+            button.deleteLater()
+        self.mail_buttons = []
+        for index, suffix in enumerate(suffixes):
+            item = KeyCap(suffix, lambda checked=False, value=suffix: self.type_mail_suffix(value), fit_text=True)
+            item.setToolTip("Insérer " + suffix)
+            self.mail_grid.addWidget(item, index // 4, index % 4)
+            self.mail_buttons.append(item)
+        for col in range(4):
+            self.mail_grid.setColumnStretch(col, 1)
+        for row in range(5):
+            self.mail_grid.setRowStretch(row, 1 if row < (len(suffixes) + 3) // 4 else 0)
+
+    def type_mail_suffix(self, suffix):
+        self.clear_modifiers()
+        self.append_text(suffix)
 
     def characters_page(self):
         page = QWidget()

@@ -1,9 +1,10 @@
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtWidgets import (QHBoxLayout, QMainWindow,
-                              QPushButton, QMessageBox, QScrollArea, QSizeGrip, QSizePolicy, QVBoxLayout, QWidget)
+                              QPushButton, QMessageBox, QInputDialog, QScrollArea, QSizeGrip, QSizePolicy, QVBoxLayout, QWidget)
 from . import __version__
 from .keys import combo_name, key_name
 from .profile_actions import ProfileActions
+from .mail_domains import load_custom_domains, save_custom_domains
 from .theme import GoldButton, BackdropDialog, Chrome, Shell, app_icon, card, label, trash_icon, utility_icon
 from .windows import set_startup, startup_enabled
 from .widgets import ChoiceBox, PauseButton, Switch
@@ -331,6 +332,7 @@ class OptionsDialog(BackdropDialog):
             control.toggled.connect(lambda value, setting=name: self.set_option(setting, value, True))
             self.checks.append((control, name, True))
             keyboard_layout.addWidget(control)
+        keyboard_layout.addWidget(button("Domaines mail personnalisés…", self.edit_mail_domains))
         self.delay, self.speed = ChoiceBox(), ChoiceBox()
         for text, value in [("Non", 0), ("Faible", 100), ("Moyen", 250), ("Fort", 500)]:
             self.delay.addItem(text, value)
@@ -402,6 +404,22 @@ class OptionsDialog(BackdropDialog):
     def set_option(self, name, value, general=False):
         setattr(self.controller.settings if general else self.controller.settings.profile, name, value)
         self.controller.commit()
+
+    def edit_mail_domains(self):
+        existing = load_custom_domains(self.controller.path)
+        text, accepted = QInputDialog.getMultiLineText(
+            self, "Domaines mail personnalisés",
+            "Ajoutez jusqu'à cinq terminaisons, une par ligne (ex. @exemple.fr).",
+            "\n".join(existing),
+        )
+        if not accepted:
+            return
+        try:
+            save_custom_domains(self.controller.path, text.splitlines())
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, "Domaines mail", str(exc))
+            return
+        self.controller.changed.emit()
 
     def open_keyboards(self):
         dialog = KeyboardsDialog(self.host, self)

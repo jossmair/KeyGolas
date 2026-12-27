@@ -2,7 +2,7 @@
 
 Adaptez votre clavier et votre souris sous Windows : remappez des touches, utilisez un clavier virtuel AZERTY et faites défiler sans molette.
 
-[Télécharger KeyGolas 1.3.16 : installateur et version portable](https://github.com/jossmair/KeyGolas/releases/tag/v1.3.16) · [Voir La Salle des Boss](https://jossmair.github.io/salle-des-boss/logiciels/keygolas/)
+[Télécharger KeyGolas 1.3.17 : installateur et version portable](https://github.com/jossmair/KeyGolas/releases/tag/v1.3.17) · [Voir La Salle des Boss](https://jossmair.github.io/salle-des-boss/logiciels/keygolas/)
 
 ## KeyGolas en images
 
@@ -138,3 +138,12 @@ Lorsque Voxcalibur est en cours d’exécution, KeyGolas réserve temporairement
 ### Une lettre ou un chiffre par appui prolongé
 
 Cette aide de frappe bloque uniquement les répétitions des lettres A–Z et des chiffres de la rangée numérique ou du pavé numérique. Les flèches, Retour arrière, Suppr, Espace, Tabulation et les autres commandes conservent leur répétition habituelle, y compris les défilements remappés.
+
+### Écrire une adresse mail
+
+L'onglet **Mail** du clavier virtuel contient quinze terminaisons de messagerie accessibles en un clic.
+Il respecte les modes brouillon et saisie directe. Dans **Options → Domaines mail personnalisés**,
+vous pouvez ajouter jusqu'à cinq domaines locaux qui ne sont pas inclus dans le logiciel ni transmis.
+Le retour arrière du clavier virtuel est également répétable pendant un appui maintenu.
+
+![Onglet Mail de KeyGolas 1.3.17](docs/captures/keygolas-1.3.17-mail.webp)
