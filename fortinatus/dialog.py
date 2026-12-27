@@ -280,7 +280,7 @@ class MappingDialog(BackdropDialog):
         page = self.pages[kind]
         if kind in ("mouse_click", "mouse_hold"):
             if self.source.currentData() in CTRL:
-                page.setText("Ctrl seul : clic au relâchement. Ctrl + une touche : raccourci normal." if kind == "mouse_click" else "Ctrl seul maintenu 250 ms : glisser-déposer. Ctrl + une touche : raccourci normal.")
+                page.setText("Ctrl seul : clic court ou maintien après 250 ms pour glisser. Ctrl + une touche : raccourci normal.")
             else:
                 page.setText("Gardez la touche appuyée pour glisser. Relâchez pour déposer.")
         if page.layout():

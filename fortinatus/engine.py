@@ -335,12 +335,12 @@ class Engine:
 
     def tick(self):
         if self.enabled:
-            # The explicit hold action can still drag after a short grace
-            # period. Simple clicks are always deferred until Ctrl release.
+            # Both mouse click choices support the original press-and-drag
+            # behavior after the short grace period for native Ctrl chords.
             now = self.clock()
             for vk, pressed in tuple(self.pending_ctrl.items()):
                 press = self.active.get(vk)
-                if press and press.mapping.kind == "mouse_hold" and now - pressed >= .25:
+                if press and press.mapping.kind in ("mouse_click", "mouse_hold") and now - pressed >= .25:
                     self.pending_ctrl.pop(vk)
                     self.acquire(("mouse", press.mapping.button), press)
             self.tick_sequence()

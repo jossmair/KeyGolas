@@ -2,7 +2,7 @@
 
 Adaptez votre clavier et votre souris sous Windows : remappez des touches, utilisez un clavier virtuel AZERTY et faites défiler sans molette.
 
-[Télécharger KeyGolas 1.3.14 : installateur et version portable](https://github.com/jossmair/KeyGolas/releases/tag/v1.3.14) · [Voir La Salle des Boss](https://jossmair.github.io/salle-des-boss/logiciels/keygolas/)
+[Télécharger KeyGolas 1.3.15 : installateur et version portable](https://github.com/jossmair/KeyGolas/releases/tag/v1.3.15) · [Voir La Salle des Boss](https://jossmair.github.io/salle-des-boss/logiciels/keygolas/)
 
 ## KeyGolas en images
 
@@ -129,7 +129,7 @@ Les écrans sécurisés Windows, Ctrl + Alt + Suppr et certaines touches Fn ne s
 
 ### Ctrl et clic souris
 
-Si Ctrl gauche ou droit est affecté à un clic simple, le clic se produit au relâchement de Ctrl seul. Ctrl+C, Ctrl+V, Ctrl+Z et les autres combinaisons conservent leur fonction normale. Pour le clic maintenu, un appui isolé de 250 ms permet de commencer un glisser-déposer. Le démarrage de la version Microsoft Store utilise la tâche Windows native, désactivée tant que vous ne l’activez pas.
+Si Ctrl gauche ou droit est affecté à un clic de souris, un appui court isolé clique au relâchement. Un appui isolé maintenu 250 ms presse le bouton et permet de glisser-déposer jusqu’au relâchement. Ctrl+C, Ctrl+V, Ctrl+Z et les autres combinaisons restent natives : si la combinaison commence dans ce délai, aucun clic ne se produit ; au-delà, le bouton déjà pressé est relâché avant le raccourci. Le démarrage de la version Microsoft Store utilise la tâche Windows native, désactivée tant que vous ne l’activez pas.
 
 ### Avec Voxcalibur
 

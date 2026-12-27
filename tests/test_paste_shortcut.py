@@ -111,8 +111,9 @@ def test_mouse_toggle_taps_can_lock_and_unlock_without_shortcut_clicks():
     assert events == [("mouse","left",True), ("mouse","left",False)]
 
 
-def test_explicit_hold_drags_after_grace_period_and_releases_before_shortcut():
-    engine, events = rig(kind="mouse_hold")
+@pytest.mark.parametrize("kind", ["mouse_click", "mouse_hold"])
+def test_explicit_hold_drags_after_grace_period_and_releases_before_shortcut(kind):
+    engine, events = rig(kind=kind)
     now = [0.]
     engine.clock = lambda: now[0]
     engine.event(0xA2, True)
@@ -192,3 +193,62 @@ def test_native_other_ctrl_and_mouse_mapped_ctrl_do_not_click():
     engine.event(0xA2, False)
     assert not any(e[0]=="mouse" for e in events)
     assert not engine.owners
+
+
+@pytest.mark.parametrize("control", [0xA2, 0xA3])
+@pytest.mark.parametrize("kind", ["mouse_click", "mouse_hold"])
+@pytest.mark.parametrize("button", ["left", "right", "middle"])
+def test_ctrl_stays_mouse_down_until_release_for_both_click_choices(control, kind, button):
+    engine, events = rig(control, kind, button)
+    now = [0.]
+    engine.clock = lambda: now[0]
+    assert engine.event(control, True)
+    now[0] = .24
+    engine.tick()
+    assert events == []
+    now[0] = .25
+    engine.tick()
+    assert events == [("mouse", button, True)]
+    for moment in (.50, 1., 5.):
+        now[0] = moment
+        engine.tick()
+        assert engine.event(control, True)
+        assert events == [("mouse", button, True)]
+        assert engine.owners[("mouse", button)] == 1
+    assert engine.event(control, False)
+    assert events == [("mouse", button, True), ("mouse", button, False)]
+    assert not engine.owners
+
+
+@pytest.mark.parametrize("kind", ["mouse_click", "mouse_hold"])
+@pytest.mark.parametrize("key", [0x43, 0x56, 0x58])
+def test_native_shortcut_at_240_ms_never_starts_mouse_hold(kind,key):
+    engine, events = rig(kind=kind)
+    now=[0.]
+    engine.clock=lambda: now[0]
+    engine.event(0xA2,True)
+    now[0]=.24
+    engine.tick()
+    engine.event(key,True)
+    now[0]=.5
+    engine.tick()
+    engine.event(key,False)
+    engine.event(0xA2,False)
+    assert events==[("key",0xA2,True),("key",key,True),("key",key,False),("key",0xA2,False)]
+
+
+@pytest.mark.parametrize("kind", ["mouse_click","mouse_hold"])
+@pytest.mark.parametrize("action", ["pause","configure","emergency"])
+def test_held_ctrl_click_releases_on_every_stop_path(kind,action):
+    engine, events = rig(kind=kind)
+    now=[0.]
+    engine.clock=lambda: now[0]
+    engine.event(0xA2,True)
+    now[0]=.3
+    engine.tick()
+    if action=="pause": engine.pause()
+    elif action=="configure": engine.configure(Profile())
+    else: engine.event(0x7B,True)
+    assert events==[("mouse","left",True),("mouse","left",False)]
+    assert engine.event(0xA2,False)
+    assert len(events)==2 and not engine.owners
