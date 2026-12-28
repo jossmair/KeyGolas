@@ -7,7 +7,7 @@ from PySide6.QtCore import QElapsedTimer, QPoint, QPointF, QRect, QRectF, QSize,
 from PySide6.QtGui import QColor, QCursor, QGuiApplication, QPainter, QRadialGradient
 from PySide6.QtWidgets import QApplication, QWidget
 
-from .desktop_target import DesktopTarget, PasteDelivery, protect_tool_window, reject_mouse_activation
+from .desktop_target import DesktopTarget, PasteDelivery, maintain_tool_windows, protect_tool_window, reject_mouse_activation
 from .click_tracker import ClickTracker
 from .hover_scroll import HoverScrollArrow
 from .theme import background
@@ -281,6 +281,9 @@ class VirtualKeyboardManager:
         self.placement = QTimer(self.orb)
         self.placement.setInterval(120)
         self.placement.timeout.connect(self.place)
+        self.layer_timer = QTimer(self.orb)
+        self.layer_timer.setInterval(400)
+        self.layer_timer.timeout.connect(self.maintain_layer)
         controller.changed.connect(self.refresh)
         controller.state.connect(self.scroll_state)
         QGuiApplication.instance().screenAdded.connect(self.screens_changed)
@@ -314,12 +317,21 @@ class VirtualKeyboardManager:
                     arrow.show()
             self.poll.start()
             self.placement.start()
+            self.maintain_layer()
+            self.layer_timer.start()
         else:
             self.cancel_target_pick()
             self.panel.hide_keyboard()
             self.orb.hide()
             self.poll.stop()
             self.placement.stop()
+            self.layer_timer.stop()
+
+    def maintain_layer(self):
+        if not self.stopped:
+            # Keep the z-order watchdog independent of mouse hover or dragging,
+            # which intentionally suspend the placement timer's movement.
+            maintain_tool_windows((self.orb, *self.arrows, self.panel))
 
     def scroll_state(self, active):
         for arrow in self.arrows:
@@ -555,6 +567,7 @@ class VirtualKeyboardManager:
         self.poll.stop()
         self.fit_timer.stop()
         self.placement.stop()
+        self.layer_timer.stop()
         self.panel.hide_keyboard()
         self.orb.hide()
         for arrow in self.arrows:

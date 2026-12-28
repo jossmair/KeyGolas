@@ -249,18 +249,142 @@ class PasteDelivery(QObject):
         self.owned_sequence = None
 
 
+# SetWindowPos changes only z-order; native and Qt focus stay with the document.
+GWL_EXSTYLE = -20
+WS_EX_TOPMOST = 0x00000008
+WS_EX_TOOLWINDOW = 0x00000080
+WS_EX_NOACTIVATE = 0x08000000
+HWND_TOPMOST = -1
+SWP_NOSIZE = 0x0001
+SWP_NOMOVE = 0x0002
+SWP_NOACTIVATE = 0x0010
+SWP_NOOWNERZORDER = 0x0200
+GW_HWNDPREV = 3
+TOOL_STYLE = WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE
+POSITION_FLAGS = SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_NOOWNERZORDER
+
+class FloatingLayer:
+    """Keep auxiliary controls above normal windows without taking focus.
+
+    Repair a lost topmost style or a genuinely overlapping external window
+    above the control, instead of constantly raising otherwise clear windows.
+    Ignore menus, shell chrome, nonactivating tools (including the Voxcalibur
+    orb), cloaked and hidden windows. Windows still owns the secure desktop.
+    """
+
+    def __init__(self, user=None, dwm=None):
+        self.user = user if user is not None else ctypes.WinDLL("user32", use_last_error=True)
+        for name, args, restype in (
+            ("GetWindowLongPtrW", [wintypes.HWND, ctypes.c_int], ctypes.c_ssize_t),
+            ("SetWindowLongPtrW", [wintypes.HWND, ctypes.c_int, ctypes.c_ssize_t], ctypes.c_ssize_t),
+            ("SetWindowPos", [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int,
+                              ctypes.c_int, ctypes.c_int, wintypes.UINT], wintypes.BOOL),
+            ("IsWindow", [wintypes.HWND], wintypes.BOOL),
+            ("IsWindowVisible", [wintypes.HWND], wintypes.BOOL),
+            ("IsIconic", [wintypes.HWND], wintypes.BOOL),
+            ("GetWindow", [wintypes.HWND, wintypes.UINT], wintypes.HWND),
+            ("GetWindowRect", [wintypes.HWND, ctypes.POINTER(wintypes.RECT)], wintypes.BOOL),
+            ("GetWindowThreadProcessId", [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)], wintypes.DWORD),
+            ("GetClassNameW", [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int], ctypes.c_int),
+        ):
+            function = getattr(self.user, name)
+            function.argtypes, function.restype = args, restype
+        # A visible virtual-desktop window can actually be DWM-cloaked.
+        self.dwm = dwm
+        if self.dwm is None and user is None:
+            try:
+                self.dwm = ctypes.WinDLL("dwmapi", use_last_error=True)
+            except OSError:
+                pass
+        if self.dwm is not None:
+            self.dwm.DwmGetWindowAttribute.argtypes = [wintypes.HWND, wintypes.DWORD,
+                                                       ctypes.c_void_p, wintypes.DWORD]
+            self.dwm.DwmGetWindowAttribute.restype = ctypes.c_long
+
+    def process(self, hwnd):
+        pid = wintypes.DWORD()
+        self.user.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        return pid.value
+
+    def rect(self, hwnd):
+        rect = wintypes.RECT()
+        return rect if self.user.GetWindowRect(hwnd, ctypes.byref(rect)) else None
+
+    def cloaked(self, hwnd):
+        if self.dwm is None:
+            return False
+        state = wintypes.DWORD()
+        return (self.dwm.DwmGetWindowAttribute(hwnd, 14, ctypes.byref(state),
+                                               ctypes.sizeof(state)) == 0 and bool(state.value))
+
+    def occluded_by_application(self, hwnd):
+        own = self.rect(hwnd)
+        if own is None:
+            return False
+        user = self.user
+        visited = {hwnd}
+        candidate = user.GetWindow(hwnd, GW_HWNDPREV)
+        while candidate and candidate not in visited and len(visited) <= 256:
+            visited.add(candidate)
+            if (user.IsWindowVisible(candidate) and not user.IsIconic(candidate)
+                    and self.process(candidate) != os.getpid()
+                    and not user.GetWindowLongPtrW(candidate, GWL_EXSTYLE) & WS_EX_NOACTIVATE
+                    and not self.cloaked(candidate)):
+                name = ctypes.create_unicode_buffer(128)
+                user.GetClassNameW(candidate, name, len(name))
+                if name.value not in {"#32768", "tooltips_class32", "Shell_TrayWnd",
+                                      "Shell_SecondaryTrayWnd", "Progman", "WorkerW"}:
+                    rect = self.rect(candidate)
+                    if (rect is not None and rect.left < own.right and rect.right > own.left
+                            and rect.top < own.bottom and rect.bottom > own.top):
+                        return True
+            candidate = user.GetWindow(candidate, GW_HWNDPREV)
+        return False
+
+    def restore(self, hwnd, force=False):
+        user = self.user
+        if not user.IsWindow(hwnd) or self.process(hwnd) != os.getpid():
+            return False
+        if not force and (not user.IsWindowVisible(hwnd) or self.cloaked(hwnd)):
+            return False
+        style = user.GetWindowLongPtrW(hwnd, GWL_EXSTYLE)
+        repair_style = style & TOOL_STYLE != TOOL_STYLE
+        if repair_style:
+            user.SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style | TOOL_STYLE)
+        if (force or repair_style or not style & WS_EX_TOPMOST
+                or self.occluded_by_application(hwnd)):
+            return bool(user.SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, POSITION_FLAGS))
+        return False
+
+
+_floating_layer = None
+
+
+def floating_layer():
+    global _floating_layer
+    if QApplication.platformName() != "windows":
+        return None
+    if _floating_layer is None:
+        _floating_layer = FloatingLayer()
+    return _floating_layer
+
+
 def protect_tool_window(widget):
-    """Qt flags plus native styles: clicks must not activate the keyboard."""
-    if QApplication.platformName() == "offscreen":
+    """Apply native no-activation/topmost styles on show or handle recreation."""
+    layer = floating_layer()
+    if layer is not None:
+        layer.restore(int(widget.winId()), force=True)
+
+
+def maintain_tool_windows(widgets):
+    """Repair only visible controls; never interrupt our popup/context menu."""
+    if QApplication.activePopupWidget() is not None:
         return
-    user = ctypes.WinDLL("user32", use_last_error=True)
-    user.GetWindowLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int]
-    user.GetWindowLongPtrW.restype = ctypes.c_ssize_t
-    user.SetWindowLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_ssize_t]
-    user.SetWindowLongPtrW.restype = ctypes.c_ssize_t
-    hwnd = int(widget.winId())
-    style = user.GetWindowLongPtrW(hwnd, -20)
-    user.SetWindowLongPtrW(hwnd, -20, style | 0x08000000 | 0x80)  # NOACTIVATE, TOOLWINDOW
+    layer = floating_layer()
+    if layer is not None:
+        for widget in widgets:
+            if widget.isVisible():
+                layer.restore(int(widget.winId()))
 
 
 def reject_mouse_activation(message):

@@ -2,7 +2,7 @@
 
 Adaptez votre clavier et votre souris sous Windows : remappez des touches, utilisez un clavier virtuel AZERTY et faites défiler sans molette.
 
-[Télécharger KeyGolas 1.3.17 : installateur et version portable](https://github.com/jossmair/KeyGolas/releases/tag/v1.3.17) · [Voir La Salle des Boss](https://jossmair.github.io/salle-des-boss/logiciels/keygolas/)
+[Télécharger KeyGolas 1.3.18 : installateur et version portable](https://github.com/jossmair/KeyGolas/releases/tag/v1.3.18) · [Voir La Salle des Boss](https://jossmair.github.io/salle-des-boss/logiciels/keygolas/)
 
 ## KeyGolas en images
 
@@ -71,6 +71,8 @@ Le bouton **Mettre en pause · F12** arrête immédiatement les adaptations et l
 La fenêtre principale mesure **680 × 550 pixels**, comme Transcrinator, et peut être réduite à 600 × 480. Les fenêtres de réglage ont le même en-tête turquoise ; Échap les ferme.
 
 ## Clavier virtuel
+
+L'orbe, les deux flèches et le clavier virtuel restent au-dessus des applications ouvertes sans leur retirer le focus. Les contrôles masqués restent masqués ; les menus et les interfaces de sécurité Windows conservent leur priorité.
 
 **Clic droit sur l’orbe** : retrouver le même menu que près de l’horloge, avec Ouvrir KeyGolas, Mettre en pause / Activer et Quitter KeyGolas.
 
