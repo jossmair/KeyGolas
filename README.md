@@ -149,3 +149,13 @@ vous pouvez ajouter jusqu'à cinq domaines locaux qui ne sont pas inclus dans le
 Le retour arrière du clavier virtuel est également répétable pendant un appui maintenu.
 
 ![Onglet Mail de KeyGolas 1.3.17](docs/captures/keygolas-1.3.17-mail.webp)
+
+## Mises à jour
+
+Dans **Options**, choisissez **Vérifier les mises à jour…**. La vérification automatique, désactivable au même endroit, consulte les versions stables sur GitHub au démarrage au plus une fois par jour après une vérification réussie. Chaque téléchargement nécessite votre accord et son empreinte SHA-256 est contrôlée avant utilisation.
+
+- **Installateur Windows** — KeyGolas lance l’installateur vérifié dans le dossier actuel après avoir libéré les touches et fermé l’application.
+- **Édition portable** — KeyGolas prépare la nouvelle version dans un dossier voisin et peut l’ouvrir immédiatement. L’ancien dossier reste accessible. Si nécessaire, repointez manuellement vos raccourcis externes vers le nouveau dossier.
+- **Microsoft Store** — la commande ouvre les mises à jour du Store.
+
+Vos profils restent dans leur dossier de réglages habituel.

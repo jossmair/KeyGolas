@@ -2,6 +2,8 @@ import argparse
 import os
 from pathlib import Path
 import sys
+import subprocess
+import logging
 import time
 
 from PySide6.QtCore import QCoreApplication, QLibraryInfo, QTimer, QTranslator
@@ -14,6 +16,7 @@ from .keyboard_orb import VirtualKeyboardManager
 from .theme import app_icon, configure_app
 from .tray_menu import TrayMenu, tray_icon
 from .ui import MainWindow
+from .update_ui import Updates
 from .windows import SERVER_NAME, SingleInstance, migrate_startup_name
 
 
@@ -41,9 +44,18 @@ def main(argv=None):
                         break
                     time.sleep(.05)
             return 0
-        return run_application(args)
+        result = run_application(args)
     finally:
         guard.close()
+    if hasattr(args, "update_command"):
+        env = dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT="1")
+        try:
+            subprocess.Popen(args.update_command, cwd=Path(args.update_command[0]).parent, env=env)
+        except OSError:
+            logging.exception("Impossible de lancer la mise à jour %s", args.update_command[0])
+            os.startfile(str(Path(args.update_command[0]).parent))
+            return 1
+    return result
 
 
 def run_application(args):
@@ -112,6 +124,18 @@ def run_application(args):
         window.close()
         application.quit()
 
+    def restart_for_update(executable, installed):
+        args.update_command = [str(executable)]
+        if installed:
+            args.update_command.extend([f"/DIR={Path(sys.executable).parent}", "/NORESTART"])
+        elif args.config_dir:
+            args.update_command.extend(["--config-dir", str(args.config_dir.resolve())])
+        shutdown()
+
+    window.updates = Updates(window, restart_for_update)
+    menu.add_command("Vérifier les mises à jour…", "reset", lambda: window.updates.check())
+    if not args.smoke_test and not args.no_hooks:
+        QTimer.singleShot(10000, window.updates.automatic)
     window.quit_requested.connect(shutdown)
     menu.add_command("Quitter KeyGolas", "quit", shutdown)
     tray.setContextMenu(menu)

@@ -373,6 +373,20 @@ class OptionsDialog(BackdropDialog):
         reset.setIcon(utility_icon("reset"))
         row.addWidget(reset)
         layout.addWidget(backups)
+        updates = getattr(self.host, "updates", None)
+        if updates is not None:
+            from .msix_startup import is_packaged
+            update_row = QHBoxLayout()
+            version = label(f"KeyGolas {__version__}", "Muted")
+            update_row.addWidget(version)
+            if not is_packaged():
+                automatic = Switch("Vérification automatique")
+                automatic.setChecked(updates.settings.value("updates/automatic", True, type=bool))
+                automatic.toggled.connect(lambda enabled: updates.settings.setValue("updates/automatic", enabled))
+                update_row.addWidget(automatic)
+            update_row.addStretch()
+            update_row.addWidget(button("Vérifier les mises à jour…", lambda: updates.check()))
+            layout.addLayout(update_row)
         row = QHBoxLayout()
         row.addWidget(button("Claviers enregistrés…", self.open_keyboards), 1)
         row.addWidget(button("Dépannage…", self.open_troubleshooting), 1)
